@@ -10,6 +10,7 @@ var sfx_victory: AudioStreamWAV
 var sfx_step: AudioStreamWAV
 var sfx_mount: AudioStreamWAV
 var sfx_alarm: AudioStreamWAV
+var sfx_creak: AudioStreamWAV
 
 func _ready() -> void:
     sfx_hide = _gen_sweep(420.0, 150.0, 0.22, 0.35, 22050)
@@ -21,6 +22,7 @@ func _ready() -> void:
     sfx_step = _gen_sweep(130.0, 65.0, 0.05, 0.16, 22050)
     sfx_mount = _gen_sweep(300.0, 740.0, 0.14, 0.3, 22050)
     sfx_alarm = _gen_alarm()
+    sfx_creak = _gen_sweep(260.0, 115.0, 0.34, 0.36, 22050)
 
     bgm_player = AudioStreamPlayer.new()
     bgm_player.stream = _gen_stealth_bgm()
@@ -51,6 +53,9 @@ func play_step() -> void:
 
 func play_mount() -> void:
     _play_one_shot(sfx_mount, -2.0)
+
+func play_creak() -> void:
+    _play_one_shot(sfx_creak, -1.0)
 
 func play_alarm() -> void:
     _play_one_shot(sfx_alarm, -1.0)
@@ -180,3 +185,4 @@ func _gen_stealth_bgm() -> AudioStreamWAV:
             var env := exp(-t * 8.0) * minf(1.0, t * 40.0)
             buf[idx * step_samples + j] = (sin(phase) * 0.75 + sin(phase * 2.0) * 0.25) * env * 0.32
     return _make_wav(buf, rate, true)
+

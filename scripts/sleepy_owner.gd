@@ -5,10 +5,9 @@ signal player_spotted
 @export var move_speed: float = 105.0
 var waypoints: Array[Vector2] = [
     Vector2(1100, 610),
-    Vector2(1100, 340),
-    Vector2(760, 340),
-    Vector2(760, 400),
-    Vector2(510, 400),
+    Vector2(1100, 370),
+    Vector2(760, 370),
+    Vector2(510, 370),
     Vector2(510, 200)
 ]
 var current_idx: int = 1
@@ -18,9 +17,18 @@ var vision_cone: Area2D
 var raycast: RayCast2D
 
 func _ready() -> void:
-    position = waypoints[0]
+    if waypoints.size() > 0:
+        position = waypoints[0]
+    current_idx = 1 if waypoints.size() > 1 else 0
     z_index = 4
     _setup_nodes_by_code()
+
+func set_waypoints(pts: Array[Vector2]) -> void:
+    waypoints = pts
+    if waypoints.size() > 0:
+        position = waypoints[0]
+    current_idx = 1 if waypoints.size() > 1 else 0
+    direction_step = 1
 
 func _setup_nodes_by_code() -> void:
     var cone_pts := PackedVector2Array([
@@ -39,8 +47,8 @@ func _setup_nodes_by_code() -> void:
     cone_vis.color = Color(1.0, 0.92, 0.45, 0.32)
     vision_cone.add_child(cone_vis)
 
-    vision_cone.body_entered.connect(_on_cone_entered)
-    vision_cone.body_exited.connect(_on_cone_exited)
+    vision_cone.body_entered.connect(func(b): if b.is_in_group("player"): player_in_cone = b)
+    vision_cone.body_exited.connect(func(b): if b == player_in_cone: player_in_cone = null)
     add_child(vision_cone)
 
     var flash := PointLight2D.new()
@@ -55,14 +63,6 @@ func _setup_nodes_by_code() -> void:
     raycast = RayCast2D.new()
     raycast.enabled = true
     add_child(raycast)
-
-func _on_cone_entered(body: Node2D) -> void:
-    if body.is_in_group("player"):
-        player_in_cone = body
-
-func _on_cone_exited(body: Node2D) -> void:
-    if body == player_in_cone:
-        player_in_cone = null
 
 func _create_radial_light(size: int) -> GradientTexture2D:
     var tex := GradientTexture2D.new()
@@ -85,6 +85,8 @@ func _draw() -> void:
     draw_rect(Rect2(Vector2(10, 12), Vector2(14, 6)), Color("#D9D9D9"), true)
 
 func _physics_process(delta: float) -> void:
+    if waypoints.size() < 2:
+        return
     var target := waypoints[current_idx]
     var to_target := target - position
     if to_target.length() < 8.0:
