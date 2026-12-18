@@ -69,10 +69,11 @@ func _process(delta: float) -> void:
 
         if current_progress >= raid_duration:
             completed = true
-            SoundManager.play_victory()
+            SoundManager.play_alarm()
             emit_signal("salmon_stolen")
     elif current_progress > 0.0:
         current_progress = maxf(0.0, current_progress - delta * 1.5)
         door_light.energy = 1.4
         queue_redraw()
         emit_signal("raid_progress_changed", (current_progress / raid_duration) * 100.0)
+
