@@ -203,3 +203,4 @@ func _on_victory() -> void:
     player.set_physics_process(false)
     status_label.text = "BERHASIL! Donat dapat salmon & pura-pura tidur! Tekan [E] main lagi."
     status_label.modulate = Color("#8CE99A")
+
