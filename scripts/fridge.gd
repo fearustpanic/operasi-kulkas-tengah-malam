@@ -13,29 +13,21 @@ var door_light: PointLight2D
 func _ready() -> void:
     var col := CollisionShape2D.new()
     var shape := CircleShape2D.new()
-    shape.radius = 75.0
+    shape.radius = 78.0
     col.shape = shape
     add_child(col)
 
     door_light = PointLight2D.new()
-    door_light.position = Vector2(-28, 0)
-    door_light.color = Color("#FFE680")
-    door_light.energy = 1.4
+    door_light.position = Vector2(-32, 0)
+    door_light.color = Color("#FFE891")
+    door_light.energy = 1.25
     door_light.texture = _create_radial_light(512)
-    door_light.texture_scale = 1.3
+    door_light.texture_scale = 1.4
     door_light.shadow_enabled = true
     add_child(door_light)
 
-    body_entered.connect(_on_body_entered)
-    body_exited.connect(_on_body_exited)
-
-func _on_body_entered(body: Node2D) -> void:
-    if body.is_in_group("player"):
-        player_nearby = true
-
-func _on_body_exited(body: Node2D) -> void:
-    if body.is_in_group("player"):
-        player_nearby = false
+    body_entered.connect(func(b): if b.is_in_group("player"): player_nearby = true)
+    body_exited.connect(func(b): if b.is_in_group("player"): player_nearby = false)
 
 func _create_radial_light(size: int) -> GradientTexture2D:
     var tex := GradientTexture2D.new()
@@ -50,12 +42,21 @@ func _create_radial_light(size: int) -> GradientTexture2D:
     return tex
 
 func _draw() -> void:
-    draw_rect(Rect2(Vector2(-32, -48), Vector2(64, 96)), Color("#E8EEF2"), true)
-    draw_rect(Rect2(Vector2(-32, -48), Vector2(64, 96)), Color("#9BA8B4"), false, 3.0)
-    draw_line(Vector2(-26, -30), Vector2(-26, -6), Color("#5C6B73"), 4.0)
-    draw_line(Vector2(-26, 6), Vector2(-26, 36), Color("#5C6B73"), 4.0)
+    # Badan kulkas pastel mint-putih
+    draw_rect(Rect2(Vector2(-32, -52), Vector2(64, 104)), Color("#EFF7F6"), true)
+    draw_rect(Rect2(Vector2(-32, -52), Vector2(64, 104)), Color("#9FB8C2"), false, 3.0)
+    # Garis pemisah freezer & pegangan
+    draw_line(Vector2(-30, -10), Vector2(30, -10), Color("#B8CCD4"), 2.0)
+    draw_line(Vector2(-24, -38), Vector2(-24, -18), Color("#6C8591"), 4.5)
+    draw_line(Vector2(-24, 4), Vector2(-24, 38), Color("#6C8591"), 4.5)
+    # Sticky note & magnet kulkas lucu
+    draw_rect(Rect2(Vector2(-4, -40), Vector2(18, 18)), Color("#FFE066"), true)
+    draw_circle(Vector2(5, -39), 3.0, Color("#FF7B9C"))
+    draw_circle(Vector2(14, 14), 4.5, Color("#74C0FC"))
+    draw_circle(Vector2(6, 26), 4.0, Color("#8CE99A"))
+
     if current_progress > 0.0:
-        draw_rect(Rect2(Vector2(-36, -42), Vector2(8, 84)), Color("#FFF3B0"), true)
+        draw_rect(Rect2(Vector2(-38, -46), Vector2(9, 92)), Color("#FFF3B0"), true)
 
 func _process(delta: float) -> void:
     if completed:
@@ -63,7 +64,7 @@ func _process(delta: float) -> void:
 
     if player_nearby and Input.is_action_pressed("interact"):
         current_progress += delta
-        door_light.energy = 1.4 + (current_progress / raid_duration) * 1.6
+        door_light.energy = 1.25 + (current_progress / raid_duration) * 1.5
         queue_redraw()
         emit_signal("raid_progress_changed", (current_progress / raid_duration) * 100.0)
 
@@ -78,6 +79,6 @@ func _process(delta: float) -> void:
             emit_signal("salmon_stolen")
     elif current_progress > 0.0:
         current_progress = maxf(0.0, current_progress - delta * 1.5)
-        door_light.energy = 1.4
+        door_light.energy = 1.25
         queue_redraw()
         emit_signal("raid_progress_changed", (current_progress / raid_duration) * 100.0)

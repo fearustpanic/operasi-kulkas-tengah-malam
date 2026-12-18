@@ -3,22 +3,24 @@ extends CanvasLayer
 const MOUSE_POINTER_ID := -99
 
 var pad_node: Node2D
+var active_gameplay: bool = false
 
 var joy_center := Vector2(165, 555)
-var joy_radius: float = 82.0
+var joy_radius: float = 80.0
 var knob_pos := Vector2(165, 555)
 var joy_touch_id: int = -1
 
-var btn_disguise_pos := Vector2(1120, 565)
-var btn_disguise_radius: float = 60.0
+var btn_disguise_pos := Vector2(1130, 570)
+var btn_disguise_radius: float = 56.0
 var disguise_touch_id: int = -1
 
-var btn_interact_pos := Vector2(980, 615)
-var btn_interact_radius: float = 54.0
+var btn_interact_pos := Vector2(990, 615)
+var btn_interact_radius: float = 52.0
 var interact_touch_id: int = -1
 
 func _ready() -> void:
     layer = 10
+    visible = false
     for act in ["move_left", "move_right", "move_up", "move_down"]:
         InputMap.action_set_deadzone(act, 0.05)
 
@@ -28,6 +30,20 @@ func _ready() -> void:
 
     _add_btn_label("NYAMAR", btn_disguise_pos)
     _add_btn_label("AKSI", btn_interact_pos)
+
+func set_active(state: bool) -> void:
+    active_gameplay = state
+    visible = state
+    if not state:
+        joy_touch_id = -1
+        disguise_touch_id = -1
+        interact_touch_id = -1
+        knob_pos = joy_center
+        _release_move_actions()
+        _send_action("disguise", false)
+        _send_action("interact", false)
+        if pad_node != null:
+            pad_node.queue_redraw()
 
 func _exit_tree() -> void:
     _release_move_actions()
@@ -42,45 +58,55 @@ func _add_btn_label(text: String, center: Vector2) -> void:
     lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     lbl.position = center - Vector2(55, 16)
     lbl.size = Vector2(110, 32)
+    lbl.add_theme_font_size_override("font_size", 15)
+    lbl.add_theme_color_override("font_color", Color("#3D2418"))
     add_child(lbl)
 
 func _on_pad_draw() -> void:
-    pad_node.draw_circle(joy_center, joy_radius, Color(0.12, 0.16, 0.24, 0.45))
-    pad_node.draw_arc(joy_center, joy_radius, 0.0, TAU, 36, Color(1, 1, 1, 0.45), 3.0)
-    var knob_col := Color("#FFAD60") if joy_touch_id != -1 else Color(1.0, 0.72, 0.45, 0.75)
-    pad_node.draw_circle(knob_pos, 32.0, knob_col)
+    # Joystick pastel lembut
+    pad_node.draw_circle(joy_center, joy_radius, Color(1.0, 0.96, 0.90, 0.22))
+    pad_node.draw_arc(joy_center, joy_radius, 0.0, TAU, 40, Color(1.0, 0.85, 0.70, 0.65), 3.0)
+    var knob_col := Color("#FF9F4A") if joy_touch_id != -1 else Color(1.0, 0.68, 0.38, 0.85)
+    pad_node.draw_circle(knob_pos, 30.0, knob_col)
+    pad_node.draw_arc(knob_pos, 30.0, 0.0, TAU, 32, Color("#FFF4E6"), 2.5)
 
-    var d_col := Color(0.85, 0.76, 0.62, 0.9) if disguise_touch_id != -1 else Color(0.78, 0.70, 0.58, 0.55)
+    # Tombol NYAMAR (pastel krem-peach)
+    var d_col := Color("#FFE5C4") if disguise_touch_id != -1 else Color(0.96, 0.88, 0.78, 0.78)
     pad_node.draw_circle(btn_disguise_pos, btn_disguise_radius, d_col)
-    pad_node.draw_arc(btn_disguise_pos, btn_disguise_radius, 0.0, TAU, 32, Color(1, 1, 1, 0.65), 3.0)
+    pad_node.draw_arc(btn_disguise_pos, btn_disguise_radius, 0.0, TAU, 36, Color("#FF9F4A"), 3.5)
 
-    var i_col := Color(1.0, 0.88, 0.35, 0.92) if interact_touch_id != -1 else Color(0.95, 0.82, 0.32, 0.55)
+    # Tombol AKSI (pastel kuning madu)
+    var i_col := Color("#FFE66D") if interact_touch_id != -1 else Color(1.0, 0.90, 0.45, 0.78)
     pad_node.draw_circle(btn_interact_pos, btn_interact_radius, i_col)
-    pad_node.draw_arc(btn_interact_pos, btn_interact_radius, 0.0, TAU, 32, Color(1, 1, 1, 0.65), 3.0)
+    pad_node.draw_arc(btn_interact_pos, btn_interact_radius, 0.0, TAU, 36, Color("#FFF8DC"), 3.5)
 
 func _input(event: InputEvent) -> void:
-    # 1. Input Mouse untuk tes di Windows PC
-    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-        var m_pos := pad_node.get_local_mouse_position()
-        if event.pressed:
-            _handle_pointer_down(MOUSE_POINTER_ID, m_pos)
-        else:
-            _handle_pointer_up(MOUSE_POINTER_ID)
+    if not active_gameplay or get_tree().paused:
+        return
+
+    if event is InputEventMouseButton:
+        var mb := event as InputEventMouseButton
+        if mb.button_index == MOUSE_BUTTON_LEFT:
+            var m_pos := pad_node.get_local_mouse_position()
+            if mb.pressed:
+                _handle_pointer_down(MOUSE_POINTER_ID, m_pos)
+            else:
+                _handle_pointer_up(MOUSE_POINTER_ID)
     elif event is InputEventMouseMotion:
         if joy_touch_id == MOUSE_POINTER_ID:
             _update_joystick(pad_node.get_local_mouse_position())
-
-    # 2. Input Multi-Touch untuk HP Android / iOS / Web Mobile
     elif event is InputEventScreenTouch:
-        var t_pos: Vector2 = pad_node.make_input_local(event).position
-        if event.pressed:
-            _handle_pointer_down(event.index, t_pos)
+        var st := event as InputEventScreenTouch
+        var local_ev := pad_node.make_input_local(st) as InputEventScreenTouch
+        if st.pressed:
+            _handle_pointer_down(st.index, local_ev.position)
         else:
-            _handle_pointer_up(event.index)
+            _handle_pointer_up(st.index)
     elif event is InputEventScreenDrag:
-        if event.index == joy_touch_id:
-            var d_pos: Vector2 = pad_node.make_input_local(event).position
-            _update_joystick(d_pos)
+        var sd := event as InputEventScreenDrag
+        if sd.index == joy_touch_id:
+            var local_drag := pad_node.make_input_local(sd) as InputEventScreenDrag
+            _update_joystick(local_drag.position)
 
 func _handle_pointer_down(pointer_id: int, pos: Vector2) -> void:
     if disguise_touch_id == -1 and pos.distance_to(btn_disguise_pos) <= btn_disguise_radius + 14.0:
@@ -91,7 +117,7 @@ func _handle_pointer_down(pointer_id: int, pos: Vector2) -> void:
         interact_touch_id = pointer_id
         _send_action("interact", true)
         pad_node.queue_redraw()
-    elif joy_touch_id == -1 and pos.x < 520.0 and pos.y > 260.0:
+    elif joy_touch_id == -1 and pos.x < 500.0 and pos.y > 280.0:
         joy_touch_id = pointer_id
         _update_joystick(pos)
 
