@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 [autoload]
 
 SoundManager="*res://scripts/sound_manager.gd"
+GameState="*res://scripts/game_state.gd"
 
 [display]
 
@@ -53,4 +54,5 @@ pointing/emulate_touch_from_mouse=false
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
 
