@@ -13,8 +13,16 @@ func _ready() -> void:
     col.shape = rect
     add_child(col)
 
-    body_entered.connect(func(b): if b.is_in_group("player"): player_ref = b)
-    body_exited.connect(func(b): if b == player_ref: player_ref = null)
+    body_entered.connect(_on_body_entered)
+    body_exited.connect(_on_body_exited)
+
+func _on_body_entered(body: Node2D) -> void:
+    if body.is_in_group("player"):
+        player_ref = body
+
+func _on_body_exited(body: Node2D) -> void:
+    if body == player_ref:
+        player_ref = null
 
 func activate_escape_goal() -> void:
     active = true
@@ -32,13 +40,11 @@ func _process(delta: float) -> void:
         emit_signal("safely_asleep")
 
 func _draw() -> void:
-    # Rangka kasur, bantal, dan selimut
     draw_rect(Rect2(Vector2(-70, -50), Vector2(140, 100)), Color("#4E3629"), true)
     draw_rect(Rect2(Vector2(-64, -44), Vector2(128, 88)), Color("#F2E9E4"), true)
     draw_rect(Rect2(Vector2(-10, -44), Vector2(74, 88)), Color("#5C7AEA"), true)
     draw_rect(Rect2(Vector2(-56, -34), Vector2(34, 68)), Color("#FFFFFF"), true)
 
-    # Penanda berkedip saat fase kabur aktif
     if active:
         var glow_alpha := 0.4 + 0.5 * absf(sin(pulse))
         draw_rect(Rect2(Vector2(-76, -56), Vector2(152, 112)), Color(0.45, 1.0, 0.55, glow_alpha), false, 4.0)

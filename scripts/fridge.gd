@@ -17,7 +17,6 @@ func _ready() -> void:
     col.shape = shape
     add_child(col)
 
-    # Cahaya kuning hangat dari celah pintu kulkas
     door_light = PointLight2D.new()
     door_light.position = Vector2(-28, 0)
     door_light.color = Color("#FFE680")
@@ -27,8 +26,16 @@ func _ready() -> void:
     door_light.shadow_enabled = true
     add_child(door_light)
 
-    body_entered.connect(func(b): if b.is_in_group("player"): player_nearby = true)
-    body_exited.connect(func(b): if b.is_in_group("player"): player_nearby = false)
+    body_entered.connect(_on_body_entered)
+    body_exited.connect(_on_body_exited)
+
+func _on_body_entered(body: Node2D) -> void:
+    if body.is_in_group("player"):
+        player_nearby = true
+
+func _on_body_exited(body: Node2D) -> void:
+    if body.is_in_group("player"):
+        player_nearby = false
 
 func _create_radial_light(size: int) -> GradientTexture2D:
     var tex := GradientTexture2D.new()
@@ -43,12 +50,10 @@ func _create_radial_light(size: int) -> GradientTexture2D:
     return tex
 
 func _draw() -> void:
-    # Badan kulkas putih bersih dengan pegangan
     draw_rect(Rect2(Vector2(-32, -48), Vector2(64, 96)), Color("#E8EEF2"), true)
     draw_rect(Rect2(Vector2(-32, -48), Vector2(64, 96)), Color("#9BA8B4"), false, 3.0)
     draw_line(Vector2(-26, -30), Vector2(-26, -6), Color("#5C6B73"), 4.0)
     draw_line(Vector2(-26, 6), Vector2(-26, 36), Color("#5C6B73"), 4.0)
-    # Kilau celah pintu saat dibuka
     if current_progress > 0.0:
         draw_rect(Rect2(Vector2(-36, -42), Vector2(8, 84)), Color("#FFF3B0"), true)
 
@@ -76,4 +81,3 @@ func _process(delta: float) -> void:
         door_light.energy = 1.4
         queue_redraw()
         emit_signal("raid_progress_changed", (current_progress / raid_duration) * 100.0)
-

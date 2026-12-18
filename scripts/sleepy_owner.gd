@@ -39,11 +39,10 @@ func _setup_nodes_by_code() -> void:
     cone_vis.color = Color(1.0, 0.92, 0.45, 0.32)
     vision_cone.add_child(cone_vis)
 
-    vision_cone.body_entered.connect(func(b): if b.is_in_group("player"): player_in_cone = b)
-    vision_cone.body_exited.connect(func(b): if b == player_in_cone: player_in_cone = null)
+    vision_cone.body_entered.connect(_on_cone_entered)
+    vision_cone.body_exited.connect(_on_cone_exited)
     add_child(vision_cone)
 
-    # Cahaya senter majikan
     var flash := PointLight2D.new()
     flash.position = Vector2(95, 0)
     flash.color = Color("#FFF099")
@@ -56,6 +55,14 @@ func _setup_nodes_by_code() -> void:
     raycast = RayCast2D.new()
     raycast.enabled = true
     add_child(raycast)
+
+func _on_cone_entered(body: Node2D) -> void:
+    if body.is_in_group("player"):
+        player_in_cone = body
+
+func _on_cone_exited(body: Node2D) -> void:
+    if body == player_in_cone:
+        player_in_cone = null
 
 func _create_radial_light(size: int) -> GradientTexture2D:
     var tex := GradientTexture2D.new()
@@ -70,13 +77,11 @@ func _create_radial_light(size: int) -> GradientTexture2D:
     return tex
 
 func _draw() -> void:
-    # Bahu piyama biru & kepala rambut acak-acakan
     draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.85, 1.25))
     draw_circle(Vector2.ZERO, 22.0, Color("#4A6FA5"))
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
     draw_circle(Vector2(2, 0), 14.0, Color("#F1C27D"))
     draw_circle(Vector2(-2, 0), 13.0, Color("#2B1D14"))
-    # Senter di tangan kanan
     draw_rect(Rect2(Vector2(10, 12), Vector2(14, 6)), Color("#D9D9D9"), true)
 
 func _physics_process(delta: float) -> void:
