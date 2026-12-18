@@ -3,17 +3,24 @@ extends CharacterBody2D
 const DonatVisualScript = preload("res://scripts/donat_visual.gd")
 
 @export var max_speed: float = 175.0
+@export var salmon_speed: float = 140.0
 @export var acceleration: float = 650.0
 @export var friction: float = 480.0
 
 var is_disguised: bool = false
+var has_salmon: bool = false
 var wobble_time: float = 0.0
 var step_timer: float = 0.0
+
+var nearby_vacuum: Node2D = null
+var mounted_vacuum: Node2D = null
+
 var visual: Node2D
 var poof_particles: CPUParticles2D
 
 func _ready() -> void:
     add_to_group("player")
+    z_index = 5
     _setup_nodes_by_code()
 
 func _setup_nodes_by_code() -> void:
@@ -37,7 +44,6 @@ func _setup_nodes_by_code() -> void:
     occluder.occluder = poly
     add_child(occluder)
 
-    # Partikel kepulan bulu/debu saat berubah jadi bantal
     poof_particles = CPUParticles2D.new()
     poof_particles.emitting = false
     poof_particles.one_shot = true
@@ -65,14 +71,28 @@ func _physics_process(delta: float) -> void:
     if Input.is_action_just_pressed("disguise"):
         toggle_disguise()
 
+    if Input.is_action_just_pressed("interact"):
+        if mounted_vacuum != null:
+            dismount_vacuum()
+        elif nearby_vacuum != null:
+            mount_vacuum(nearby_vacuum)
+
+    # Jika sedang menunggangi Robot Vakum, ikuti gerakannya otomatis
+    if mounted_vacuum != null:
+        global_position = mounted_vacuum.global_position
+        if not is_disguised:
+            visual.rotation = mounted_vacuum.rotation
+        return
+
     if is_disguised:
         velocity = velocity.move_toward(Vector2.ZERO, friction * 2.0 * delta)
         move_and_slide()
         return
 
+    var current_max := salmon_speed if has_salmon else max_speed
     var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
     if input_dir != Vector2.ZERO:
-        velocity = velocity.move_toward(input_dir * max_speed, acceleration * delta)
+        velocity = velocity.move_toward(input_dir * current_max, acceleration * delta)
         visual.rotation = lerp_angle(visual.rotation, input_dir.angle(), 10.0 * delta)
         wobble_time += delta * 10.0
         visual.scale = Vector2(1.0 + sin(wobble_time) * 0.08, 1.0 - sin(wobble_time) * 0.08)
@@ -98,6 +118,30 @@ func toggle_disguise() -> void:
         tween.tween_property(visual, "scale", Vector2(1.25, 0.85), 0.35)
     else:
         tween.tween_property(visual, "scale", Vector2.ONE, 0.35)
+
+func set_has_salmon(state: bool) -> void:
+    has_salmon = state
+    visual.call("set_has_salmon", state)
+
+func set_nearby_vacuum(vac: Node2D) -> void:
+    nearby_vacuum = vac
+
+func clear_nearby_vacuum(vac: Node2D) -> void:
+    if nearby_vacuum == vac:
+        nearby_vacuum = null
+
+func mount_vacuum(vac: Node2D) -> void:
+    mounted_vacuum = vac
+    velocity = Vector2.ZERO
+    SoundManager.play_mount()
+    poof_particles.restart()
+
+func dismount_vacuum() -> void:
+    mounted_vacuum = null
+    SoundManager.play_mount()
+
+func is_riding_vacuum() -> bool:
+    return mounted_vacuum != null
 
 func is_hidden() -> bool:
     return is_disguised

@@ -8,6 +8,8 @@ var sfx_spotted: AudioStreamWAV
 var sfx_tick: AudioStreamWAV
 var sfx_victory: AudioStreamWAV
 var sfx_step: AudioStreamWAV
+var sfx_mount: AudioStreamWAV
+var sfx_alarm: AudioStreamWAV
 
 func _ready() -> void:
     sfx_hide = _gen_sweep(420.0, 150.0, 0.22, 0.35, 22050)
@@ -17,12 +19,17 @@ func _ready() -> void:
     sfx_tick = _gen_sweep(750.0, 500.0, 0.06, 0.2, 22050)
     sfx_victory = _gen_victory()
     sfx_step = _gen_sweep(130.0, 65.0, 0.05, 0.16, 22050)
+    sfx_mount = _gen_sweep(300.0, 740.0, 0.14, 0.3, 22050)
+    sfx_alarm = _gen_alarm()
 
     bgm_player = AudioStreamPlayer.new()
     bgm_player.stream = _gen_stealth_bgm()
     bgm_player.volume_db = -8.0
     add_child(bgm_player)
     bgm_player.play()
+
+func set_panic_mode(enabled: bool) -> void:
+    bgm_player.pitch_scale = 1.28 if enabled else 1.0
 
 func play_disguise(hiding: bool) -> void:
     _play_one_shot(sfx_hide if hiding else sfx_unhide, -2.0)
@@ -41,6 +48,12 @@ func play_victory() -> void:
 
 func play_step() -> void:
     _play_one_shot(sfx_step, -6.0)
+
+func play_mount() -> void:
+    _play_one_shot(sfx_mount, -2.0)
+
+func play_alarm() -> void:
+    _play_one_shot(sfx_alarm, -1.0)
 
 func _play_one_shot(stream: AudioStreamWAV, vol_db: float) -> void:
     var p := AudioStreamPlayer.new()
@@ -111,6 +124,21 @@ func _gen_spotted() -> AudioStreamWAV:
         buf[i] = raw * env * 0.25
     return _make_wav(buf, rate)
 
+func _gen_alarm() -> AudioStreamWAV:
+    var rate := 22050
+    var dur := 0.65
+    var n := int(dur * rate)
+    var buf := PackedFloat32Array()
+    buf.resize(n)
+    var phase := 0.0
+    for i in range(n):
+        var t := float(i) / float(n)
+        var beep_on := (int(t * 6.0) % 2) == 0
+        var freq := 980.0 if beep_on else 0.0
+        phase += TAU * freq / float(rate)
+        buf[i] = (sin(phase) * 0.3) if beep_on else 0.0
+    return _make_wav(buf, rate)
+
 func _gen_victory() -> AudioStreamWAV:
     var rate := 22050
     var notes := [523.25, 659.25, 783.99, 1046.5]
@@ -129,7 +157,6 @@ func _gen_victory() -> AudioStreamWAV:
     return _make_wav(buf, rate)
 
 func _gen_stealth_bgm() -> AudioStreamWAV:
-    # Bassline pizzicato mengendap-endap (C minor, loop 4 detik)
     var rate := 16000
     var melody := [
         130.81, 0.0, 155.56, 174.61,

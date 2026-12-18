@@ -14,7 +14,6 @@ func _ready() -> void:
     body_entered.connect(_on_body_entered)
 
 func _draw() -> void:
-    # Bebek karet kuning
     draw_circle(Vector2.ZERO, 13.0, Color("#FFD43B"))
     draw_circle(Vector2(6, -5), 7.0, Color("#FFD43B"))
     draw_colored_polygon(PackedVector2Array([Vector2(12, -7), Vector2(19, -4), Vector2(12, -2)]), Color("#FF7A00"))
@@ -24,6 +23,8 @@ func _on_body_entered(body: Node2D) -> void:
     if cooldown or not body.is_in_group("player"):
         return
     if body.has_method("is_hidden") and body.is_hidden():
+        return
+    if body.has_method("is_riding_vacuum") and body.is_riding_vacuum():
         return
 
     cooldown = true
