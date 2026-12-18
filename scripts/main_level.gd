@@ -26,6 +26,7 @@ var noise_bar: ProgressBar
 var raid_bar: ProgressBar
 var status_label: Label
 var timer_label: Label
+var restart_btn: Button
 var title_overlay: ColorRect
 
 func _ready() -> void:
@@ -309,6 +310,7 @@ func _on_caught() -> void:
     world.process_mode = Node.PROCESS_MODE_DISABLED
     status_label.text = "KETAHUAN! Diet Donat diperketat! Tekan [E] atau [Spasi] untuk ulang."
     status_label.modulate = Color("#FF7B7B")
+	if restart_btn: restart_btn.visible = true
 
 func _on_victory() -> void:
     if game_over:
@@ -325,5 +327,7 @@ func _on_victory() -> void:
 
     status_label.text = "TAMAT! Waktu %.1f dtk | Rank %s | Ketuk [AKSI] / tekan [E] main lagi." % [elapsed_time, rank]
     status_label.modulate = Color("#8CE99A")
+	if restart_btn: restart_btn.visible = true
+
 
 
