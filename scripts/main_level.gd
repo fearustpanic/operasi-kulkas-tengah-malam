@@ -7,6 +7,7 @@ const FridgeScene = preload("res://scenes/fridge.tscn")
 const VacuumScene = preload("res://scenes/robot_vacuum.tscn")
 const OwnerScene = preload("res://scenes/sleepy_owner.tscn")
 const BedScene = preload("res://scenes/bed_zone.tscn")
+const MobileControlsScript = preload("res://scripts/mobile_controls.gd")
 
 var room_size := Vector2(1280, 720)
 var noise_level: float = 0.0
@@ -39,6 +40,7 @@ func _ready() -> void:
 
     _spawn_entities()
     _setup_hud()
+    add_child(MobileControlsScript.new())
     _setup_title_screen()
 
 func _draw() -> void:
@@ -321,5 +323,7 @@ func _on_victory() -> void:
     elif elapsed_time <= 55.0 and total_noise_events <= 1:
         rank = "A (Maling Halus)"
 
-    status_label.text = "TAMAT! Waktu %.1f dtk | Rank %s | Tekan [E] main lagi." % [elapsed_time, rank]
+    status_label.text = "TAMAT! Waktu %.1f dtk | Rank %s | Ketuk [AKSI] / tekan [E] main lagi." % [elapsed_time, rank]
     status_label.modulate = Color("#8CE99A")
+
+
