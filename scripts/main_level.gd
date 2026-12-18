@@ -4,22 +4,37 @@ const PlayerScene = preload("res://scenes/player.tscn")
 const ToyScene = preload("res://scenes/squeaky_toy.tscn")
 const CamScene = preload("res://scenes/security_cam.tscn")
 const FridgeScene = preload("res://scenes/fridge.tscn")
+const VacuumScene = preload("res://scenes/robot_vacuum.tscn")
+const OwnerScene = preload("res://scenes/sleepy_owner.tscn")
+const BedScene = preload("res://scenes/bed_zone.tscn")
+const TitleListenerScript = preload("res://scripts/title_listener.gd")
 
 var room_size := Vector2(1280, 720)
 var noise_level: float = 0.0
 var max_noise: float = 100.0
+var total_noise_events: int = 0
+var elapsed_time: float = 0.0
+
+var phase: int = 1 # 1 = Curi Salmon, 2 = Kabur ke Kasur
+var game_started: bool = false
 var game_over: bool = false
 
 var player: CharacterBody2D
+var bed_zone: Area2D
 var noise_bar: ProgressBar
 var raid_bar: ProgressBar
 var status_label: Label
+var timer_label: Label
+var title_overlay: ColorRect
 
 func _ready() -> void:
+    SoundManager.set_panic_mode(false)
     _setup_lighting()
     _setup_walls_and_furniture()
     _spawn_entities()
     _setup_hud()
+    _setup_title_screen()
+    get_tree().paused = true
 
 func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO, room_size), Color("#6E543D"), true)
@@ -36,6 +51,15 @@ func _draw() -> void:
         draw_line(Vector2(860, y), Vector2(1280, y), Color("#636666"), 2.0)
 
 func _setup_lighting() -> void:
+    var env_node := WorldEnvironment.new()
+    var env := Environment.new()
+    env.background_mode = Environment.BG_CANVAS
+    env.glow_enabled = true
+    env.glow_intensity = 0.65
+    env.glow_bloom = 0.25
+    env_node.environment = env
+    add_child(env_node)
+
     var modulate := CanvasModulate.new()
     modulate.color = Color("#1F2A44")
     add_child(modulate)
@@ -100,18 +124,24 @@ func _add_obstacle(pos: Vector2, size: Vector2, color: Color) -> void:
     add_child(body)
 
 func _spawn_entities() -> void:
+    bed_zone = BedScene.instantiate()
+    bed_zone.position = Vector2(125, 595)
+    bed_zone.safely_asleep.connect(_on_victory)
+    add_child(bed_zone)
+
+    var vacuum := VacuumScene.instantiate()
+    add_child(vacuum)
+
     player = PlayerScene.instantiate()
     player.position = Vector2(180, 360)
     add_child(player)
 
-    # Sebar 4 mainan bebek berdecit di jalur strategis
     for pos in [Vector2(490, 240), Vector2(540, 480), Vector2(780, 350), Vector2(1010, 280)]:
         var toy := ToyScene.instantiate()
         toy.position = pos
         toy.noise_made.connect(_on_noise_made)
         add_child(toy)
 
-    # Pasang 2 kamera CCTV di lorong tengah dan dapur
     var cam1 := CamScene.instantiate()
     cam1.position = Vector2(605, 50)
     cam1.rotation_degrees = 125.0
@@ -125,10 +155,9 @@ func _spawn_entities() -> void:
     cam2.player_spotted.connect(_on_caught)
     add_child(cam2)
 
-    # Pasang Kulkas di sudut kanan atas dapur
     var fridge := FridgeScene.instantiate()
     fridge.position = Vector2(1195, 130)
-    fridge.salmon_stolen.connect(_on_victory)
+    fridge.salmon_stolen.connect(_on_salmon_stolen)
     fridge.raid_progress_changed.connect(func(v): raid_bar.value = v)
     add_child(fridge)
 
@@ -138,13 +167,13 @@ func _setup_hud() -> void:
 
     var panel := ColorRect.new()
     panel.position = Vector2(16, 16)
-    panel.size = Vector2(520, 108)
-    panel.color = Color(0.08, 0.1, 0.16, 0.78)
+    panel.size = Vector2(620, 112)
+    panel.color = Color(0.08, 0.1, 0.16, 0.8)
     hud.add_child(panel)
 
     status_label = Label.new()
     status_label.position = Vector2(28, 22)
-    status_label.text = "[WASD] Jalan | [Spasi] Nyamar Bantal | [Tahan E] Ambil Salmon di Kulkas"
+    status_label.text = "FASE 1: Curi Salmon! [WASD] Jalan | [Spasi] Nyamar | [E] Naik Robot / Buka Kulkas"
     hud.add_child(status_label)
 
     var l_noise := Label.new()
@@ -154,7 +183,7 @@ func _setup_hud() -> void:
 
     noise_bar = ProgressBar.new()
     noise_bar.position = Vector2(140, 54)
-    noise_bar.size = Vector2(375, 22)
+    noise_bar.size = Vector2(330, 22)
     noise_bar.modulate = Color("#FF6B6B")
     hud.add_child(noise_bar)
 
@@ -165,23 +194,84 @@ func _setup_hud() -> void:
 
     raid_bar = ProgressBar.new()
     raid_bar.position = Vector2(140, 86)
-    raid_bar.size = Vector2(375, 22)
+    raid_bar.size = Vector2(330, 22)
     raid_bar.modulate = Color("#FFE66D")
     hud.add_child(raid_bar)
 
+    timer_label = Label.new()
+    timer_label.position = Vector2(490, 56)
+    timer_label.text = "Waktu: 00.0 dtk"
+    hud.add_child(timer_label)
+
+func _setup_title_screen() -> void:
+    var layer := CanvasLayer.new()
+    layer.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(layer)
+
+    title_overlay = ColorRect.new()
+    title_overlay.size = room_size
+    title_overlay.color = Color(0.05, 0.07, 0.13, 0.88)
+    layer.add_child(title_overlay)
+
+    var title := Label.new()
+    title.position = Vector2(370, 200)
+    title.scale = Vector2(2.2, 2.2)
+    title.text = "OPERASI KULKAS TENGAH MALAM"
+    title.modulate = Color("#FFE680")
+    title_overlay.add_child(title)
+
+    var guide := Label.new()
+    guide.position = Vector2(340, 290)
+    guide.text = "Pukul 02.00 dini hari. Perut Donat keroncongan hebat!\n\n" + \
+        "1. [WASD] Jalan | [Spasi] Nyamar jadi bantal sofa (aman dari CCTV & Majikan)\n" + \
+        "2. [E] Naik/Turun Robot Vakum (bebas suara bebek & lebih cepat!)\n" + \
+        "3. Tahan [E] di Kulkas (kanan atas) untuk curi salmon\n" + \
+        "4. ALARM BERBUNYI! Kabur ke Kasur (kiri bawah) & tekan [Spasi] pura-pura tidur!\n\n" + \
+        "          >>> TEKAN [SPASI] ATAU [E] UNTUK MULAI MISI <<<"
+    title_overlay.add_child(guide)
+
+func _unhandled_input(event: InputEvent) -> void:
+    if not game_started and (event.is_action_pressed("disguise") or event.is_action_pressed("interact")):
+        game_started = true
+        title_overlay.visible = false
+        get_tree().paused = false
+        get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
+    if not game_started:
+        return
+
     if game_over:
         if Input.is_action_just_pressed("interact"):
+            get_tree().paused = false
             get_tree().reload_current_scene()
         return
+
+    elapsed_time += delta
+    timer_label.text = "Waktu: %.1f dtk" % elapsed_time
 
     if noise_level > 0.0:
         noise_level = maxf(0.0, noise_level - 8.0 * delta)
         noise_bar.value = noise_level
 
+func _on_salmon_stolen() -> void:
+    phase = 2
+    player.call("set_has_salmon", true)
+    bed_zone.call("activate_escape_goal")
+    SoundManager.set_panic_mode(true)
+
+    # Munculkan Bos Akhir: Majikan Setengah Mengantuk
+    var owner_npc := OwnerScene.instantiate()
+    owner_npc.player_spotted.connect(_on_caught)
+    add_child(owner_npc)
+
+    status_label.text = "ALARM! Majikan bangun! Bawa salmon ke KASUR (kiri bawah) & tekan [Spasi]!"
+    status_label.modulate = Color("#FFE066")
+
 func _on_noise_made(amount: float) -> void:
     if game_over:
         return
+    total_noise_events += 1
     noise_level += amount
     noise_bar.value = noise_level
     if noise_level >= max_noise:
@@ -192,15 +282,24 @@ func _on_caught() -> void:
     if game_over:
         return
     game_over = true
+    SoundManager.set_panic_mode(false)
     player.set_physics_process(false)
-    status_label.text = "KETAHUAN! Majikan bangun & diet diperketat! Tekan [E] untuk ulang."
+    status_label.text = "KETAHUAN! Diet Donat diperketat! Tekan [E] untuk ulang misi."
     status_label.modulate = Color("#FF7B7B")
 
 func _on_victory() -> void:
     if game_over:
         return
     game_over = true
+    SoundManager.set_panic_mode(false)
     player.set_physics_process(false)
-    status_label.text = "BERHASIL! Donat dapat salmon & pura-pura tidur! Tekan [E] main lagi."
+
+    var rank := "B (Kucing Berisik)"
+    if elapsed_time <= 35.0 and total_noise_events == 0:
+        rank = "S (Ninja Gembul!)"
+    elif elapsed_time <= 55.0 and total_noise_events <= 1:
+        rank = "A (Maling Halus)"
+
+    status_label.text = "TAMAT! Waktu %.1f dtk | Rank %s | Tekan [E] main lagi." % [elapsed_time, rank]
     status_label.modulate = Color("#8CE99A")
 
