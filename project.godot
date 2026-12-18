@@ -154,3 +154,7 @@ interact={
 "script": null
 )]
 }
+
+[autoload]
+
+SoundManager="*res://scripts/sound_manager.gd"
