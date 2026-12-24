@@ -1,6 +1,10 @@
 extends Node
 
 var bgm_player: AudioStreamPlayer
+var bgm_cute: AudioStreamWAV
+var bgm_stealth: AudioStreamWAV
+var current_bgm_name: String = ""
+
 var sfx_hide: AudioStreamWAV
 var sfx_unhide: AudioStreamWAV
 var sfx_squeak: AudioStreamWAV
@@ -11,8 +15,19 @@ var sfx_step: AudioStreamWAV
 var sfx_mount: AudioStreamWAV
 var sfx_alarm: AudioStreamWAV
 var sfx_creak: AudioStreamWAV
+var sfx_meow: AudioStreamWAV
+var sfx_cage_lock: AudioStreamWAV
+var sfx_voice_blip: AudioStreamWAV
+var sfx_jump: AudioStreamWAV
+var sfx_coin: AudioStreamWAV
+var sfx_hurt: AudioStreamWAV
+
+var tts_voice_id: String = ""
+var tts_available: bool = false
 
 func _ready() -> void:
+    _init_tts()
+
     sfx_hide = _gen_sweep(420.0, 150.0, 0.22, 0.35, 22050)
     sfx_unhide = _gen_sweep(190.0, 520.0, 0.18, 0.35, 22050)
     sfx_squeak = _gen_squeak()
@@ -23,15 +38,60 @@ func _ready() -> void:
     sfx_mount = _gen_sweep(300.0, 740.0, 0.14, 0.3, 22050)
     sfx_alarm = _gen_alarm()
     sfx_creak = _gen_sweep(260.0, 115.0, 0.34, 0.36, 22050)
+    sfx_meow = _gen_meow()
+    sfx_cage_lock = _gen_cage_lock()
+    sfx_voice_blip = _gen_sweep(620.0, 780.0, 0.04, 0.12, 22050)
+    sfx_jump = _gen_sweep(260.0, 680.0, 0.15, 0.30, 22050)
+    sfx_coin = _gen_sweep(780.0, 1320.0, 0.10, 0.24, 22050)
+    sfx_hurt = _gen_sweep(240.0, 90.0, 0.26, 0.38, 22050)
+
+    bgm_cute = _gen_cute_story_bgm()
+    bgm_stealth = _gen_cute_stealth_bgm()
 
     bgm_player = AudioStreamPlayer.new()
-    bgm_player.stream = _gen_stealth_bgm()
+    bgm_player.process_mode = Node.PROCESS_MODE_ALWAYS
     bgm_player.volume_db = -8.0
     add_child(bgm_player)
+    play_bgm("cute")
+
+func _init_tts() -> void:
+    if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+        tts_available = false
+        return
+    var id_voices: PackedStringArray = DisplayServer.tts_get_voices_for_language("id")
+    if id_voices.size() > 0:
+        tts_voice_id = id_voices[0]
+        tts_available = true
+        return
+    var all_voices: Array[Dictionary] = DisplayServer.tts_get_voices()
+    if all_voices.size() > 0:
+        tts_voice_id = str(all_voices[0].get("id", ""))
+        tts_available = tts_voice_id != ""
+
+func speak_dialog(text: String, pitch: float = 1.15, rate: float = 1.02) -> void:
+    stop_dialog()
+    if tts_available and tts_voice_id != "":
+        DisplayServer.tts_speak(text, tts_voice_id, 95, pitch, rate, 0, true)
+
+func stop_dialog() -> void:
+    if tts_available:
+        DisplayServer.tts_stop()
+
+func play_bgm(track: String) -> void:
+    if current_bgm_name == track and bgm_player.playing:
+        return
+    current_bgm_name = track
+    bgm_player.pitch_scale = 1.0
+    if track == "cute":
+        bgm_player.stream = bgm_cute
+        bgm_player.volume_db = -7.0
+    else:
+        bgm_player.stream = bgm_stealth
+        bgm_player.volume_db = -8.0
     bgm_player.play()
 
 func set_panic_mode(enabled: bool) -> void:
-    bgm_player.pitch_scale = 1.28 if enabled else 1.0
+    bgm_player.pitch_scale = 1.24 if enabled else 1.0
 
 func play_disguise(hiding: bool) -> void:
     _play_one_shot(sfx_hide if hiding else sfx_unhide, -2.0)
@@ -60,8 +120,27 @@ func play_creak() -> void:
 func play_alarm() -> void:
     _play_one_shot(sfx_alarm, -1.0)
 
+func play_meow() -> void:
+    _play_one_shot(sfx_meow, 0.0)
+
+func play_cage_lock() -> void:
+    _play_one_shot(sfx_cage_lock, 0.0)
+
+func play_jump() -> void:
+    _play_one_shot(sfx_jump, -2.0)
+
+func play_coin() -> void:
+    _play_one_shot(sfx_coin, -3.0)
+
+func play_hurt() -> void:
+    _play_one_shot(sfx_hurt, 0.0)
+
+func play_voice_blip() -> void:
+    _play_one_shot(sfx_voice_blip, -10.0)
+
 func _play_one_shot(stream: AudioStreamWAV, vol_db: float) -> void:
     var p := AudioStreamPlayer.new()
+    p.process_mode = Node.PROCESS_MODE_ALWAYS
     p.stream = stream
     p.volume_db = vol_db
     add_child(p)
@@ -96,6 +175,37 @@ func _gen_sweep(f_start: float, f_end: float, dur: float, amp: float, rate: int)
         phase += TAU * freq / float(rate)
         var env := (1.0 - t) * minf(1.0, t * 25.0)
         buf[i] = sin(phase) * env * amp
+    return _make_wav(buf, rate)
+
+func _gen_meow() -> AudioStreamWAV:
+    var rate := 22050
+    var dur := 0.42
+    var n := int(dur * rate)
+    var buf := PackedFloat32Array()
+    buf.resize(n)
+    var phase := 0.0
+    for i in range(n):
+        var t := float(i) / float(n)
+        var freq := 560.0 + sin(t * PI) * 340.0 - t * 140.0
+        phase += TAU * freq / float(rate)
+        var env := sin(t * PI) * minf(1.0, t * 18.0)
+        buf[i] = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.25 + sin(phase * 3.0) * 0.1) * env * 0.38
+    return _make_wav(buf, rate)
+
+func _gen_cage_lock() -> AudioStreamWAV:
+    var rate := 22050
+    var dur := 0.32
+    var n := int(dur * rate)
+    var buf := PackedFloat32Array()
+    buf.resize(n)
+    var phase := 0.0
+    for i in range(n):
+        var t := float(i) / float(n)
+        var freq := 310.0 if t < 0.14 else 620.0
+        phase += TAU * freq / float(rate)
+        var local_t := t if t < 0.14 else (t - 0.14)
+        var env := exp(-local_t * 24.0)
+        buf[i] = (sin(phase) * 0.5 + sin(phase * 2.7) * 0.5) * env * 0.42
     return _make_wav(buf, rate)
 
 func _gen_squeak() -> AudioStreamWAV:
@@ -146,7 +256,7 @@ func _gen_alarm() -> AudioStreamWAV:
 
 func _gen_victory() -> AudioStreamWAV:
     var rate := 22050
-    var notes := [523.25, 659.25, 783.99, 1046.5]
+    var notes: Array[float] = [523.25, 659.25, 783.99, 1046.5]
     var note_dur := 0.16
     var per_note := int(note_dur * rate)
     var buf := PackedFloat32Array()
@@ -161,29 +271,86 @@ func _gen_victory() -> AudioStreamWAV:
             buf[idx * per_note + j] = (sin(phase) * 0.7 + sin(phase * 2.0) * 0.3) * env * 0.35
     return _make_wav(buf, rate)
 
-func _gen_stealth_bgm() -> AudioStreamWAV:
+func _gen_cute_story_bgm() -> AudioStreamWAV:
     var rate := 16000
-    var melody := [
-        130.81, 0.0, 155.56, 174.61,
-        185.00, 196.00, 0.0, 155.56,
-        130.81, 0.0, 116.54, 130.81,
-        146.83, 0.0, 98.00, 0.0
+    var lead: Array[float] = [
+        523.25, 659.25, 783.99, 659.25,
+        880.00, 783.99, 659.25, 0.0,
+        587.33, 659.25, 783.99, 587.33,
+        659.25, 523.25, 0.0, 0.0,
+        523.25, 659.25, 783.99, 1046.5,
+        880.00, 783.99, 659.25, 587.33,
+        659.25, 783.99, 587.33, 493.88,
+        523.25, 0.0, 392.00, 0.0
     ]
-    var step_dur := 0.25
+    var bass: Array[float] = [
+        261.63, 0.0, 196.00, 0.0,
+        220.00, 0.0, 196.00, 0.0,
+        174.61, 0.0, 196.00, 0.0,
+        261.63, 0.0, 196.00, 0.0,
+        261.63, 0.0, 196.00, 0.0,
+        220.00, 0.0, 174.61, 0.0,
+        196.00, 0.0, 196.00, 0.0,
+        261.63, 0.0, 196.00, 0.0
+    ]
+    var step_dur := 0.20
     var step_samples := int(step_dur * rate)
     var buf := PackedFloat32Array()
-    buf.resize(step_samples * melody.size())
+    buf.resize(step_samples * lead.size())
 
-    for idx in range(melody.size()):
-        var freq: float = melody[idx]
-        if freq <= 0.0:
-            continue
-        var phase := 0.0
+    for idx in range(lead.size()):
+        var f_lead: float = lead[idx]
+        var f_bass: float = bass[idx]
+        var ph_l := 0.0
+        var ph_b := 0.0
         for j in range(step_samples):
             var t := float(j) / float(step_samples)
-            phase += TAU * freq / float(rate)
-            var env := exp(-t * 8.0) * minf(1.0, t * 40.0)
-            buf[idx * step_samples + j] = (sin(phase) * 0.75 + sin(phase * 2.0) * 0.25) * env * 0.32
+            var sample := 0.0
+            if f_lead > 0.0:
+                ph_l += TAU * f_lead / float(rate)
+                var env_l := exp(-t * 5.2) * minf(1.0, t * 50.0)
+                sample += (sin(ph_l) * 0.72 + sin(ph_l * 2.0) * 0.2 + sin(ph_l * 3.0) * 0.08) * env_l * 0.26
+            if f_bass > 0.0:
+                ph_b += TAU * f_bass / float(rate)
+                var env_b := exp(-t * 4.5) * minf(1.0, t * 35.0)
+                sample += sin(ph_b) * env_b * 0.16
+            buf[idx * step_samples + j] = sample
     return _make_wav(buf, rate, true)
 
+func _gen_cute_stealth_bgm() -> AudioStreamWAV:
+    var rate := 16000
+    var bass: Array[float] = [
+        196.00, 0.0, 220.00, 246.94,
+        261.63, 0.0, 246.94, 220.00,
+        196.00, 0.0, 164.81, 196.00,
+        220.00, 0.0, 146.83, 0.0
+    ]
+    var plink: Array[float] = [
+        523.25, 0.0, 0.0, 659.25,
+        0.0, 783.99, 0.0, 659.25,
+        587.33, 0.0, 523.25, 0.0,
+        493.88, 0.0, 587.33, 0.0
+    ]
+    var step_dur := 0.22
+    var step_samples := int(step_dur * rate)
+    var buf := PackedFloat32Array()
+    buf.resize(step_samples * bass.size())
 
+    for idx in range(bass.size()):
+        var fb: float = bass[idx]
+        var fp: float = plink[idx]
+        var ph_b := 0.0
+        var ph_p := 0.0
+        for j in range(step_samples):
+            var t := float(j) / float(step_samples)
+            var s := 0.0
+            if fb > 0.0:
+                ph_b += TAU * fb / float(rate)
+                var eb := exp(-t * 8.5) * minf(1.0, t * 40.0)
+                s += (sin(ph_b) * 0.78 + sin(ph_b * 2.0) * 0.22) * eb * 0.26
+            if fp > 0.0:
+                ph_p += TAU * fp / float(rate)
+                var ep := exp(-t * 10.0) * minf(1.0, t * 50.0)
+                s += (sin(ph_p) * 0.8 + sin(ph_p * 2.0) * 0.2) * ep * 0.16
+            buf[idx * step_samples + j] = s
+    return _make_wav(buf, rate, true)
