@@ -1,12 +1,16 @@
 extends Node2D
 
+const PixelSprites = preload("res://scripts/pixel_sprites.gd")
+
 var vel_y: float = 0.0
 var is_grounded: bool = true
 var jumps_left: int = 2
 var is_rolling: bool = false
 var roll_timer: float = 0.0
 var pass_through_timer: float = 0.0
-var has_salmon: bool = false
+
+# "none", "red" (ikan mahal), atau "blue" (ikan murah setelah ditukar pedagang!)
+var carried_fish: String = "none"
 var invuln_timer: float = 0.0
 var is_running_anim: bool = false
 var is_captured: bool = false
@@ -15,12 +19,20 @@ var run_phase: float = 0.0
 var visual_scale := Vector2.ONE
 var dust_particles: CPUParticles2D
 
+var cat_textures: Dictionary = {}
+var fish_textures: Dictionary = {}
+var cached_skin_idx: int = -1
+
 const GRAVITY := 1750.0
-const JUMP_FORCE := -680.0
-const DOUBLE_JUMP_FORCE := -610.0
+const JUMP_FORCE := -685.0
+const DOUBLE_JUMP_FORCE := -615.0
 
 func _ready() -> void:
     z_index = 6
+    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    fish_textures = PixelSprites.make_fish_textures()
+    _refresh_skin_if_needed()
+
     dust_particles = CPUParticles2D.new()
     dust_particles.position = Vector2(-10, 28)
     dust_particles.emitting = false
@@ -37,6 +49,15 @@ func _ready() -> void:
     dust_particles.color = Color("#FFF0D9")
     add_child(dust_particles)
 
+func _refresh_skin_if_needed() -> void:
+    if cached_skin_idx != GameState.cat_skin_index:
+        cached_skin_idx = GameState.cat_skin_index
+        cat_textures = PixelSprites.make_cat_textures(GameState.get_cat_palette())
+
+func set_carried_fish(kind: String) -> void:
+    carried_fish = kind
+    queue_redraw()
+
 func try_jump() -> void:
     if is_captured or jumps_left <= 0:
         return
@@ -45,7 +66,7 @@ func try_jump() -> void:
     vel_y = JUMP_FORCE if jumps_left == 2 else DOUBLE_JUMP_FORCE
     jumps_left -= 1
     is_grounded = false
-    visual_scale = Vector2(0.84, 1.22)
+    visual_scale = Vector2(0.86, 1.18)
     dust_particles.restart()
     SoundManager.play_jump()
 
@@ -61,13 +82,13 @@ func try_roll(drop_down: bool = false) -> void:
             is_grounded = false
     if not is_grounded:
         vel_y = maxf(vel_y, 580.0)
-    visual_scale = Vector2(1.18, 0.84)
+    visual_scale = Vector2(1.16, 0.86)
     dust_particles.restart()
     SoundManager.play_disguise(true)
 
 func land_on(surface_y: float) -> void:
     if not is_grounded and vel_y > 160.0:
-        visual_scale = Vector2(1.22, 0.80)
+        visual_scale = Vector2(1.18, 0.84)
         dust_particles.restart()
     position.y = surface_y
     vel_y = 0.0
@@ -76,18 +97,20 @@ func land_on(surface_y: float) -> void:
 
 func trigger_hurt() -> void:
     invuln_timer = 1.6
-    visual_scale = Vector2(1.28, 0.75)
+    visual_scale = Vector2(1.24, 0.78)
     SoundManager.play_hurt()
     SoundManager.play_meow()
 
 func get_hitbox() -> Rect2:
     if is_rolling:
         return Rect2(position + Vector2(-24, 0), Vector2(48, 30))
-    return Rect2(position + Vector2(-26, -24), Vector2(52, 54))
+    return Rect2(position + Vector2(-28, -24), Vector2(56, 54))
 
 func _process(delta: float) -> void:
+    _refresh_skin_if_needed()
+
     if is_captured:
-        run_phase += delta * 16.0
+        run_phase += delta * 12.0
         queue_redraw()
         return
 
@@ -101,9 +124,9 @@ func _process(delta: float) -> void:
             is_rolling = false
 
     if is_running_anim:
-        run_phase += delta * (18.0 if is_grounded else 10.0)
+        run_phase += delta * (14.0 if is_grounded else 8.0)
     else:
-        run_phase += delta * 4.0
+        run_phase += delta * 3.5
 
     visual_scale = visual_scale.lerp(Vector2.ONE, 11.0 * delta)
     queue_redraw()
@@ -112,121 +135,37 @@ func _draw() -> void:
     if invuln_timer > 0.0 and (int(invuln_timer * 18.0) % 2 == 0):
         return
 
-    var pal: Dictionary = GameState.get_cat_palette()
-    var base_c: Color = pal["base"]
-    var spot_c: Color = pal["spot"]
-    var stripe_c: Color = pal["stripe"]
-    var belly_c: Color = pal["belly"]
-    var cheek_c: Color = pal["cheek"]
-    var nose_c: Color = pal["nose"]
-    var outline := Color("#24150E")
-
-    # Bayangan bulat lembut di tanah
+    # Bayangan pixel lembut di aspal
     if is_grounded and not is_captured:
-        draw_set_transform(Vector2(0, 31), 0.0, Vector2(1.35, 0.34))
-        draw_circle(Vector2.ZERO, 24.0, Color(0, 0, 0, 0.28))
-        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+        draw_rect(Rect2(Vector2(-26, 26), Vector2(52, 8)), Color(0, 0, 0, 0.28), true)
 
-    if is_rolling:
-        # Wujud GULING: Persis bola kucing tutul melingkar dari referensi yang berputar!
-        draw_set_transform(Vector2(0, 6), run_phase * 0.85, visual_scale)
-        draw_circle(Vector2.ZERO, 26.5, outline)
-        draw_circle(Vector2.ZERO, 23.8, base_c)
-        for sp in [
-            Vector3(-14, -8, 4.6), Vector3(-15, 4, 5.2), Vector3(-7, 13, 4.8),
-            Vector3(-6, -15, 4.2), Vector3(-2, -6, 3.6)
-        ]:
-            draw_circle(Vector2(sp.x, sp.y), sp.z, spot_c)
-        # Ekor melingkar di tepi bawah
-        draw_arc(Vector2(0, 1), 20.0, 0.2, 2.4, 16, outline, 8.0)
-        draw_arc(Vector2(0, 1), 20.0, 0.2, 2.4, 16, stripe_c, 5.2)
-        # Wajah krem mungil meringkuk di sisi kanan
-        draw_circle(Vector2(8, -2), 14.0, belly_c)
-        draw_circle(Vector2(4, 1), 3.2, cheek_c)
-        draw_circle(Vector2(15, 4), 3.2, cheek_c)
-        draw_circle(Vector2(7, -4), 2.3, outline)
-        draw_circle(Vector2(15, -1), 2.3, outline)
-        draw_circle(Vector2(11, -1), 1.8, nose_c)
-        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-        return
+    var tex: Texture2D = cat_textures["idle"]
+    var rot: float = 0.0
+    var bob_y: float = 0.0
 
-    var rot := 0.0
-    if not is_grounded and not is_captured:
-        rot = clampf(vel_y * 0.00032, -0.2, 0.24)
-    var bounce_y := -absf(sin(run_phase)) * 4.0 if (is_running_anim and is_grounded) else 0.0
+    if is_captured:
+        tex = cat_textures["sulky"]
+        bob_y = sin(run_phase) * 2.0
+    elif is_rolling:
+        tex = cat_textures["roll1"] if (int(run_phase * 1.4) % 2 == 0) else cat_textures["roll2"]
+        rot = run_phase * 0.7
+    elif not is_grounded:
+        tex = cat_textures["jump"]
+        rot = clampf(vel_y * 0.00028, -0.18, 0.22)
+    elif is_running_anim:
+        tex = cat_textures["run1"] if (int(run_phase) % 2 == 0) else cat_textures["run2"]
+        bob_y = -absf(sin(run_phase * 0.8)) * 3.5
 
-    draw_set_transform(Vector2(0, bounce_y), rot, visual_scale)
+    draw_set_transform(Vector2(0, bob_y), rot, visual_scale)
 
-    # 1. Kaki bulat mungil mengayuh lucu
-    var leg_a := sin(run_phase) * 9.0 if (is_running_anim or is_captured) else 0.0
-    var leg_b := -leg_a
-    draw_circle(Vector2(-13 + leg_b * 0.6, 25), 6.5, outline)
-    draw_circle(Vector2(-13 + leg_b * 0.6, 25), 4.6, stripe_c)
-    draw_circle(Vector2(13 + leg_a * 0.6, 25), 6.5, outline)
-    draw_circle(Vector2(13 + leg_a * 0.6, 25), 4.6, stripe_c)
+    # Gambar sprite pixel art kucing 24x19 diperbesar 3.2x (77x61 px)
+    var draw_rect_cat := Rect2(Vector2(-38, -31), Vector2(77, 61))
+    draw_texture_rect(tex, draw_rect_cat, false)
 
-    # 2. Badan kucing SUPER BULAT bertutul (gaya referensi!)
-    draw_circle(Vector2(0, 0), 30.5, outline)
-    draw_circle(Vector2(0, 0), 27.6, base_c)
-
-    # Tutul-tutul bulat khas kucing referensi di punggung & sisi belakang
-    for sp in [
-        Vector3(-18, -9, 5.2), Vector3(-19, 4, 5.8), Vector3(-10, 15, 5.2),
-        Vector3(-8, -19, 4.6), Vector3(-3, -9, 4.0), Vector3(-12, -2, 3.8)
-    ]:
-        draw_circle(Vector2(sp.x, sp.y), sp.z, spot_c)
-
-    # Ekor bergaris bulat melingkar lembut di bagian belakang-bawah
-    var tail_w := sin(run_phase * 0.7) * 0.16
-    draw_arc(Vector2(-2, 2), 23.5, 0.45 + tail_w, 2.55 + tail_w, 16, outline, 9.5)
-    draw_arc(Vector2(-2, 2), 23.5, 0.45 + tail_w, 2.55 + tail_w, 16, stripe_c, 6.2)
-    draw_circle(Vector2(-18, 16), 4.2, spot_c)
-
-    # Wajah & dada krem bundar di sisi kanan
-    draw_circle(Vector2(11, -2), 17.5, belly_c)
-    draw_circle(Vector2(6, 10), 11.5, belly_c)
-
-    # Kaki depan mungil warna krem
-    draw_circle(Vector2(-17 + leg_a * 0.7, 26), 6.8, outline)
-    draw_circle(Vector2(-17 + leg_a * 0.7, 26), 4.8, belly_c)
-    draw_circle(Vector2(17 + leg_b * 0.7, 26), 6.8, outline)
-    draw_circle(Vector2(17 + leg_b * 0.7, 26), 4.8, belly_c)
-
-    # Telinga kecil bulat lucu di atas kanan
-    draw_colored_polygon(PackedVector2Array([Vector2(4, -22), Vector2(12, -36), Vector2(19, -20)]), outline)
-    draw_colored_polygon(PackedVector2Array([Vector2(6, -22), Vector2(12, -32), Vector2(17, -20)]), base_c)
-    draw_colored_polygon(PackedVector2Array([Vector2(9, -22), Vector2(12, -28), Vector2(15, -22)]), belly_c)
-
-    draw_colored_polygon(PackedVector2Array([Vector2(19, -15), Vector2(31, -20), Vector2(26, -6)]), outline)
-    draw_colored_polygon(PackedVector2Array([Vector2(20, -14), Vector2(28, -18), Vector2(25, -8)]), base_c)
-
-    # Belang dahi manis
-    draw_line(Vector2(15, -19), Vector2(20, -13), spot_c, 2.6, true)
-    draw_line(Vector2(20, -15), Vector2(24, -10), spot_c, 2.2, true)
-
-    # Pipi merona, mata bulat menggemaskan & hidung mungil
-    draw_circle(Vector2(5, 2), 4.0, cheek_c)
-    draw_circle(Vector2(21, 5), 4.0, cheek_c)
-    draw_circle(Vector2(10, -5), 3.3, outline)
-    draw_circle(Vector2(20, -3), 3.3, outline)
-    draw_circle(Vector2(11, -6), 1.1, Color.WHITE)
-    draw_circle(Vector2(21, -4), 1.1, Color.WHITE)
-    draw_circle(Vector2(16, -1), 2.2, nose_c)
-
-    # Potongan salmon di mulut begitu selesai mencuri!
-    if has_salmon:
-        var s_pos := Vector2(28, 3)
-        var salmon_poly := PackedVector2Array([
-            s_pos + Vector2(-4, -5), s_pos + Vector2(17, -8),
-            s_pos + Vector2(22, 0), s_pos + Vector2(17, 8), s_pos + Vector2(-4, 5)
-        ])
-        draw_colored_polygon(salmon_poly, outline)
-        var salmon_in := PackedVector2Array([
-            s_pos + Vector2(-2, -3.5), s_pos + Vector2(15, -6.5),
-            s_pos + Vector2(19, 0), s_pos + Vector2(15, 6.5), s_pos + Vector2(-2, 3.5)
-        ])
-        draw_colored_polygon(salmon_in, Color("#FF7F6B"))
-        draw_line(s_pos + Vector2(4, -4), s_pos + Vector2(4, 4), Color("#FFF0E6"), 2.2)
-        draw_line(s_pos + Vector2(10, -5), s_pos + Vector2(10, 5), Color("#FFF0E6"), 2.2)
+    # Gambar ikan pixel art di mulut Donat (Merah Mahal saat kabur, Biru Murah saat sudah ditukar!)
+    if carried_fish != "none" and not is_rolling:
+        var f_tex: Texture2D = fish_textures["red"] if carried_fish == "red" else fish_textures["blue"]
+        var f_rect := Rect2(Vector2(18, -10), Vector2(56, 24))
+        draw_texture_rect(f_tex, f_rect, false)
 
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
