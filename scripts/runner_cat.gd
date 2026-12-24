@@ -9,13 +9,15 @@ var is_rolling: bool = false
 var roll_timer: float = 0.0
 var pass_through_timer: float = 0.0
 
-# "none", "red" (ikan mahal), atau "blue" (ikan murah setelah ditukar pedagang!)
+# "none", "red" (Ikan Salmon), atau "blue" (Ikan Asin)
 var carried_fish: String = "none"
-var invuln_timer: float = 0.0
 var is_running_anim: bool = false
 var is_captured: bool = false
+var is_dizzy: bool = false
+var is_sulky: bool = false
 
 var run_phase: float = 0.0
+var dizzy_phase: float = 0.0
 var visual_scale := Vector2.ONE
 var dust_particles: CPUParticles2D
 
@@ -58,6 +60,27 @@ func set_carried_fish(kind: String) -> void:
     carried_fish = kind
     queue_redraw()
 
+func set_captured(state: bool) -> void:
+    is_captured = state
+    if state:
+        is_rolling = false
+        roll_timer = 0.0
+        visual_scale = Vector2.ONE
+    queue_redraw()
+
+func set_dizzy(state: bool) -> void:
+    is_dizzy = state
+    if state:
+        visual_scale = Vector2(1.26, 0.78)
+    queue_redraw()
+
+func set_sulky(state: bool) -> void:
+    is_sulky = state
+    queue_redraw()
+
+func get_mouth_position() -> Vector2:
+    return position + Vector2(36.0, 2.0)
+
 func try_jump() -> void:
     if is_captured or jumps_left <= 0:
         return
@@ -74,7 +97,7 @@ func try_roll(drop_down: bool = false) -> void:
     if is_captured:
         return
     is_rolling = true
-    roll_timer = 0.65
+    roll_timer = 0.68
     if drop_down:
         pass_through_timer = 0.28
         if is_grounded:
@@ -95,27 +118,24 @@ func land_on(surface_y: float) -> void:
     is_grounded = true
     jumps_left = 2
 
-func trigger_hurt() -> void:
-    invuln_timer = 1.6
-    visual_scale = Vector2(1.24, 0.78)
-    SoundManager.play_hurt()
-    SoundManager.play_meow()
-
 func get_hitbox() -> Rect2:
+    # Saat berguling, tinggi hitbox hanya 24px di dasar tanah agar mulus lewat kolong mobil/plang!
     if is_rolling:
-        return Rect2(position + Vector2(-24, 0), Vector2(48, 30))
-    return Rect2(position + Vector2(-28, -24), Vector2(56, 54))
+        return Rect2(position + Vector2(-22, 4), Vector2(44, 24))
+    return Rect2(position + Vector2(-24, -22), Vector2(48, 50))
 
 func _process(delta: float) -> void:
     _refresh_skin_if_needed()
 
+    if is_dizzy:
+        dizzy_phase += delta * 6.5
+
     if is_captured:
         run_phase += delta * 12.0
+        visual_scale = visual_scale.lerp(Vector2.ONE, 10.0 * delta)
         queue_redraw()
         return
 
-    if invuln_timer > 0.0:
-        invuln_timer = maxf(0.0, invuln_timer - delta)
     if pass_through_timer > 0.0:
         pass_through_timer = maxf(0.0, pass_through_timer - delta)
     if is_rolling:
@@ -132,10 +152,6 @@ func _process(delta: float) -> void:
     queue_redraw()
 
 func _draw() -> void:
-    if invuln_timer > 0.0 and (int(invuln_timer * 18.0) % 2 == 0):
-        return
-
-    # Bayangan pixel lembut di aspal
     if is_grounded and not is_captured:
         draw_rect(Rect2(Vector2(-26, 26), Vector2(52, 8)), Color(0, 0, 0, 0.28), true)
 
@@ -144,8 +160,16 @@ func _draw() -> void:
     var bob_y: float = 0.0
 
     if is_captured:
-        tex = cat_textures["sulky"]
-        bob_y = sin(run_phase) * 2.0
+        if is_dizzy:
+            tex = cat_textures["sulky"]
+            rot = sin(dizzy_phase * 1.4) * 0.14
+            bob_y = sin(dizzy_phase) * 2.0
+        elif is_sulky:
+            tex = cat_textures["sulky"]
+            bob_y = sin(run_phase) * 2.0
+        else:
+            tex = cat_textures["jump"] if (int(run_phase) % 2 == 0) else cat_textures["run1"]
+            bob_y = sin(run_phase) * 2.0
     elif is_rolling:
         tex = cat_textures["roll1"] if (int(run_phase * 1.4) % 2 == 0) else cat_textures["roll2"]
         rot = run_phase * 0.7
@@ -158,14 +182,25 @@ func _draw() -> void:
 
     draw_set_transform(Vector2(0, bob_y), rot, visual_scale)
 
-    # Gambar sprite pixel art kucing 24x19 diperbesar 3.2x (77x61 px)
     var draw_rect_cat := Rect2(Vector2(-38, -31), Vector2(77, 61))
     draw_texture_rect(tex, draw_rect_cat, false)
 
-    # Gambar ikan pixel art di mulut Donat (Merah Mahal saat kabur, Biru Murah saat sudah ditukar!)
     if carried_fish != "none" and not is_rolling:
         var f_tex: Texture2D = fish_textures["red"] if carried_fish == "red" else fish_textures["blue"]
-        var f_rect := Rect2(Vector2(18, -10), Vector2(56, 24))
+        var f_rect := Rect2(Vector2(18, -10), Vector2(58, 25))
         draw_texture_rect(f_tex, f_rect, false)
 
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+    # Efek 3 bintang kuning berputar di atas kepala saat pusing kesakitan "Aduhh!"
+    if is_dizzy:
+        var center := Vector2(2, -40)
+        draw_set_transform(center, 0.0, Vector2(1.4, 0.42))
+        draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 20, Color(1.0, 0.94, 0.55, 0.55), 2.5)
+        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+        for i in range(3):
+            var ang := dizzy_phase + float(i) * (TAU / 3.0)
+            var sp := center + Vector2(cos(ang) * 26.0, sin(ang) * 9.0)
+            draw_circle(sp, 6.0, Color("#200B38"))
+            draw_circle(sp, 4.2, Color("#FFE066"))
+            draw_circle(sp + Vector2(-1, -1), 1.6, Color.WHITE)
