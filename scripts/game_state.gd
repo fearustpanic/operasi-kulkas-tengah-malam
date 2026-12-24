@@ -10,58 +10,64 @@ var cat_skin_index: int = 0
 
 var cat_skins: Array[Dictionary] = [
     {
-        "name": "Oren Tutul",
-        "base": Color("#FFBE76"),
-        "spot": Color("#9E5425"),
-        "stripe": Color("#D97A32"),
-        "belly": Color("#FFF1DF"),
-        "cheek": Color("#FF9A8B"),
-        "nose": Color("#E08E98")
+        "name": "Oren Gembul",
+        "base": Color("#FF9408"),
+        "spot": Color("#D62246"),
+        "stripe": Color("#E85D04"),
+        "belly": Color("#FFF8D6"),
+        "cheek": Color("#FF3B7F"),
+        "nose": Color("#FF3B7F"),
+        "under": Color("#8AB4F8")
     },
     {
         "name": "Moka Latte",
-        "base": Color("#D4A373"),
-        "spot": Color("#6B4226"),
-        "stripe": Color("#9C6644"),
-        "belly": Color("#FFF6EC"),
-        "cheek": Color("#FFA5AB"),
-        "nose": Color("#D9828E")
+        "base": Color("#D49B6A"),
+        "spot": Color("#7F4324"),
+        "stripe": Color("#A86438"),
+        "belly": Color("#FFF6E8"),
+        "cheek": Color("#FF758F"),
+        "nose": Color("#E05A76"),
+        "under": Color("#A3B8D9")
     },
     {
         "name": "Abu Mochi",
-        "base": Color("#BDC9D8"),
-        "spot": Color("#5B6B7F"),
-        "stripe": Color("#8395AB"),
-        "belly": Color("#F5F9FD"),
-        "cheek": Color("#FF9EBB"),
-        "nose": Color("#F08CA8")
+        "base": Color("#9FB1C7"),
+        "spot": Color("#4C5C78"),
+        "stripe": Color("#6F83A0"),
+        "belly": Color("#F5F9FF"),
+        "cheek": Color("#FF70A6"),
+        "nose": Color("#FF70A6"),
+        "under": Color("#B8B8F3")
     },
     {
         "name": "Putih Salju",
-        "base": Color("#FAF6F0"),
-        "spot": Color("#D8CEBF"),
-        "stripe": Color("#E5DDD1"),
+        "base": Color("#F5EFE6"),
+        "spot": Color("#C2B8AD"),
+        "stripe": Color("#D9CFC3"),
         "belly": Color("#FFFFFF"),
-        "cheek": Color("#FFA8C5"),
-        "nose": Color("#FF9EBB")
+        "cheek": Color("#FF85A1"),
+        "nose": Color("#FF85A1"),
+        "under": Color("#A5C8FF")
     },
     {
         "name": "Belang Tiga",
-        "base": Color("#FFF7EC"),
-        "spot": Color("#4A352A"),
-        "stripe": Color("#FF9F4A"),
+        "base": Color("#FFF6E5"),
+        "spot": Color("#3A2529"),
+        "stripe": Color("#FF8C24"),
         "belly": Color("#FFFFFF"),
-        "cheek": Color("#FF9EBB"),
-        "nose": Color("#F28CA4")
+        "cheek": Color("#FF5C8A"),
+        "nose": Color("#FF5C8A"),
+        "under": Color("#9AB8F5")
     },
     {
         "name": "Stroberi Pink",
-        "base": Color("#FFC2D1"),
-        "spot": Color("#E06D8B"),
-        "stripe": Color("#F288A4"),
-        "belly": Color("#FFF0F5"),
-        "cheek": Color("#FF758F"),
-        "nose": Color("#E85D75")
+        "base": Color("#FF9EBB"),
+        "spot": Color("#D6336C"),
+        "stripe": Color("#F06595"),
+        "belly": Color("#FFF0F6"),
+        "cheek": Color("#FF2A6D"),
+        "nose": Color("#FF2A6D"),
+        "under": Color("#B197FC")
     }
 ]
 
@@ -71,8 +77,8 @@ func get_cat_palette() -> Dictionary:
 
 func get_level_title(lvl: int) -> String:
     if lvl == 1:
-        return "LEVEL 1: Pasar Malam Gang Kucing"
-    return "LEVEL 2: Pasar Induk Kota"
+        return "LEVEL 1: Pasar Ikan Tamimaru"
+    return "LEVEL 2: Jalan Pasar Minato"
 
 func get_level_story(lvl: int) -> Array:
     if lvl == 1:
@@ -80,33 +86,33 @@ func get_level_story(lvl: int) -> Array:
             {
                 "speaker": "Donat (12 kg)",
                 "mood": "hungry",
-                "text": "Kak Rina membawaku ke pasar kota, tapi malah melarangku jajan karena katanya aku terlalu bulat!"
+                "text": "Kak Rina mengajakku jalan ke Pasar Ikan Tamimaru, tapi hanya mau membelikanku ikan biru murah!"
             },
             {
                 "speaker": "Donat (12 kg)",
                 "mood": "sneaky",
-                "text": "Lihat di depan sana! Ada lapak ikan segar dengan potongan salmon super besar yang menggoda."
+                "text": "Padahal di rak atas ada Ikan Salmon Merah super mahal yang warnanya berkilau menggiurkan sekali!"
             },
             {
                 "speaker": "Donat (12 kg)",
                 "mood": "happy",
-                "text": "Aku mau curi salmon itu dulu lalu lari dan berguling seperti bola bulu! Jangan sampai tertangkap Kak Rina!"
+                "text": "Aku mau mencuri ikan merah mahal itu lalu kabur! Jangan sampai tertangkap warga atau nanti ditukar ikan biru murah!"
             }
         ]
     return [
         {
             "speaker": "Donat (12 kg)",
             "mood": "happy",
-            "text": "Hore! Aku lolos sampai Pasar Induk Kota! Lapak salmon di sini jauh lebih besar dan harum sekali."
+            "text": "Berhasil lolos ke Jalan Pasar Minato! Di depan kedai ada stok Ikan Salmon Merah yang lebih besar lagi!"
         },
         {
             "speaker": "Donat (12 kg)",
             "mood": "hungry",
-            "text": "Waduh, Kak Rina dan pedagang pasar berlari lebih kencang! Jalanan penuh keranjang semangka, karung beras, dan lampion gantung."
+            "text": "Hati-hati! Pak Pedagang, warga pasar, dan Kak Rina kali ini berteriak lebih keras dan berlari jauh lebih kencang!"
         },
         {
             "speaker": "Donat (12 kg)",
             "mood": "sneaky",
-            "text": "Gunakan Panah Atas untuk lompat dua kali, dan Spasi atau Panah Bawah untuk berguling jadi bola kucing!"
+            "text": "Lompat dua kali dengan Panah Atas, berguling dengan Spasi atau Panah Bawah! Selamatkan ikan merah mahal kita!"
         }
     ]
