@@ -233,7 +233,7 @@ func _on_story_next() -> void:
     else:
         _enter_state(State.HIDDEN)
         emit_signal("mission_ready")
-        show_temp_instruction("Joystick/WASD: Jalan  |  NYAMAR/Spasi: Bantal  |  AKSI/E: Robot & Kulkas", 3.0)
+        pass
 
 func _process(delta: float) -> void:
     anim_t += delta
@@ -406,3 +406,5 @@ func _draw_cute_front_cat(pos: Vector2, sc: float, mood: String, t: float) -> vo
     art_node.draw_line(Vector2(22, -7), Vector2(36, -6), outline, 1.8, true)
 
     art_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+

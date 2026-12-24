@@ -3,12 +3,13 @@ extends CharacterBody2D
 const DonatVisualScript = preload("res://scripts/donat_visual.gd")
 
 @export var max_speed: float = 175.0
-@export var salmon_speed: float = 140.0
+@export var salmon_speed: float = 142.0
 @export var acceleration: float = 650.0
 @export var friction: float = 480.0
 
 var is_disguised: bool = false
 var has_salmon: bool = false
+var block_vacuum_mount: bool = false
 var wobble_time: float = 0.0
 var step_timer: float = 0.0
 
@@ -30,7 +31,7 @@ func _setup_nodes_by_code() -> void:
 
     var col := CollisionShape2D.new()
     var shape := CircleShape2D.new()
-    shape.radius = 24.0
+    shape.radius = 23.0
     col.shape = shape
     add_child(col)
 
@@ -39,7 +40,7 @@ func _setup_nodes_by_code() -> void:
     var points := PackedVector2Array()
     for i in range(16):
         var angle := (TAU / 16.0) * i
-        points.append(Vector2(cos(angle) * 24.0, sin(angle) * 20.0))
+        points.append(Vector2(cos(angle) * 23.0, sin(angle) * 19.0))
     poly.polygon = points
     occluder.occluder = poly
     add_child(occluder)
@@ -71,20 +72,22 @@ func _physics_process(delta: float) -> void:
     if Input.is_action_just_pressed("disguise"):
         toggle_disguise()
 
-    if Input.is_action_just_pressed("interact"):
+    if Input.is_action_just_pressed("interact") and not block_vacuum_mount:
         if mounted_vacuum != null:
             dismount_vacuum()
         elif nearby_vacuum != null:
             mount_vacuum(nearby_vacuum)
 
-    # Jika sedang menunggangi Robot Vakum, ikuti gerakannya otomatis
     if mounted_vacuum != null:
         global_position = mounted_vacuum.global_position
         if not is_disguised:
             visual.rotation = mounted_vacuum.rotation
+        else:
+            visual.rotation = lerp_angle(visual.rotation, 0.0, 12.0 * delta)
         return
 
     if is_disguised:
+        visual.rotation = lerp_angle(visual.rotation, 0.0, 12.0 * delta)
         velocity = velocity.move_toward(Vector2.ZERO, friction * 2.0 * delta)
         move_and_slide()
         return
@@ -115,7 +118,7 @@ func toggle_disguise() -> void:
     poof_particles.restart()
     var tween := create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
     if is_disguised:
-        tween.tween_property(visual, "scale", Vector2(1.25, 0.85), 0.35)
+        tween.tween_property(visual, "scale", Vector2(1.18, 0.92), 0.35)
     else:
         tween.tween_property(visual, "scale", Vector2.ONE, 0.35)
 
@@ -123,12 +126,18 @@ func set_has_salmon(state: bool) -> void:
     has_salmon = state
     visual.call("set_has_salmon", state)
 
+func set_block_vacuum_mount(state: bool) -> void:
+    block_vacuum_mount = state
+
 func set_nearby_vacuum(vac: Node2D) -> void:
     nearby_vacuum = vac
 
 func clear_nearby_vacuum(vac: Node2D) -> void:
     if nearby_vacuum == vac:
         nearby_vacuum = null
+
+func has_nearby_vacuum() -> bool:
+    return nearby_vacuum != null
 
 func mount_vacuum(vac: Node2D) -> void:
     mounted_vacuum = vac

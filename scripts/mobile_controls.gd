@@ -5,18 +5,21 @@ const MOUSE_POINTER_ID := -99
 var pad_node: Node2D
 var active_gameplay: bool = false
 
-var joy_center := Vector2(165, 555)
-var joy_radius: float = 80.0
-var knob_pos := Vector2(165, 555)
+var joy_center := Vector2(160, 560)
+var joy_radius: float = 78.0
+var knob_pos := Vector2(160, 560)
 var joy_touch_id: int = -1
 
-var btn_disguise_pos := Vector2(1130, 570)
+var btn_disguise_pos := Vector2(1135, 570)
 var btn_disguise_radius: float = 56.0
 var disguise_touch_id: int = -1
 
 var btn_interact_pos := Vector2(990, 615)
-var btn_interact_radius: float = 52.0
+var btn_interact_radius: float = 54.0
 var interact_touch_id: int = -1
+
+var interact_label: Label
+var action_mode: String = "idle" # idle, fridge, sleep, vacuum
 
 func _ready() -> void:
     layer = 10
@@ -29,7 +32,15 @@ func _ready() -> void:
     add_child(pad_node)
 
     _add_btn_label("NYAMAR", btn_disguise_pos)
-    _add_btn_label("AKSI", btn_interact_pos)
+    interact_label = _add_btn_label("AKSI", btn_interact_pos)
+
+func set_action_prompt(label_text: String, mode: String) -> void:
+    if interact_label != null and interact_label.text != label_text:
+        interact_label.text = label_text
+    if action_mode != mode:
+        action_mode = mode
+        if pad_node != null:
+            pad_node.queue_redraw()
 
 func set_active(state: bool) -> void:
     active_gameplay = state
@@ -50,35 +61,50 @@ func _exit_tree() -> void:
     _send_action("disguise", false)
     _send_action("interact", false)
 
-func _add_btn_label(text: String, center: Vector2) -> void:
+func _add_btn_label(text: String, center: Vector2) -> Label:
     var lbl := Label.new()
     lbl.text = text
     lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
     lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    lbl.position = center - Vector2(55, 16)
-    lbl.size = Vector2(110, 32)
-    lbl.add_theme_font_size_override("font_size", 15)
+    lbl.position = center - Vector2(56, 16)
+    lbl.size = Vector2(112, 32)
+    lbl.add_theme_font_size_override("font_size", 16)
     lbl.add_theme_color_override("font_color", Color("#3D2418"))
     add_child(lbl)
+    return lbl
 
 func _on_pad_draw() -> void:
     # Joystick pastel lembut
     pad_node.draw_circle(joy_center, joy_radius, Color(1.0, 0.96, 0.90, 0.22))
     pad_node.draw_arc(joy_center, joy_radius, 0.0, TAU, 40, Color(1.0, 0.85, 0.70, 0.65), 3.0)
     var knob_col := Color("#FF9F4A") if joy_touch_id != -1 else Color(1.0, 0.68, 0.38, 0.85)
-    pad_node.draw_circle(knob_pos, 30.0, knob_col)
-    pad_node.draw_arc(knob_pos, 30.0, 0.0, TAU, 32, Color("#FFF4E6"), 2.5)
+    pad_node.draw_circle(knob_pos, 29.0, knob_col)
+    pad_node.draw_arc(knob_pos, 29.0, 0.0, TAU, 32, Color("#FFF4E6"), 2.5)
 
-    # Tombol NYAMAR (pastel krem-peach)
-    var d_col := Color("#FFE5C4") if disguise_touch_id != -1 else Color(0.96, 0.88, 0.78, 0.78)
+    # Tombol NYAMAR (selalu khusus menyamar)
+    var d_col := Color("#FFE5C4") if disguise_touch_id != -1 else Color(0.96, 0.85, 0.74, 0.82)
     pad_node.draw_circle(btn_disguise_pos, btn_disguise_radius, d_col)
     pad_node.draw_arc(btn_disguise_pos, btn_disguise_radius, 0.0, TAU, 36, Color("#FF9F4A"), 3.5)
 
-    # Tombol AKSI (pastel kuning madu)
-    var i_col := Color("#FFE66D") if interact_touch_id != -1 else Color(1.0, 0.90, 0.45, 0.78)
-    pad_node.draw_circle(btn_interact_pos, btn_interact_radius, i_col)
-    pad_node.draw_arc(btn_interact_pos, btn_interact_radius, 0.0, TAU, 36, Color("#FFF8DC"), 3.5)
+    # Tombol AKSI kontekstual (warna berubah sesuai situasi!)
+    var base_i := Color(0.95, 0.88, 0.58, 0.55)
+    var ring_i := Color(1.0, 0.96, 0.85, 0.7)
+    if action_mode == "fridge":
+        base_i = Color("#FFE066")
+        ring_i = Color("#FFF9DB")
+    elif action_mode == "sleep":
+        base_i = Color("#8CE99A")
+        ring_i = Color("#EBFBEE")
+    elif action_mode == "vacuum":
+        base_i = Color("#74C0FC")
+        ring_i = Color("#E7F5FF")
+
+    if interact_touch_id != -1:
+        base_i = base_i.lightened(0.18)
+
+    pad_node.draw_circle(btn_interact_pos, btn_interact_radius, base_i)
+    pad_node.draw_arc(btn_interact_pos, btn_interact_radius, 0.0, TAU, 36, ring_i, 4.0)
 
 func _input(event: InputEvent) -> void:
     if not active_gameplay or get_tree().paused:
@@ -117,7 +143,7 @@ func _handle_pointer_down(pointer_id: int, pos: Vector2) -> void:
         interact_touch_id = pointer_id
         _send_action("interact", true)
         pad_node.queue_redraw()
-    elif joy_touch_id == -1 and pos.x < 500.0 and pos.y > 280.0:
+    elif joy_touch_id == -1 and pos.x < 480.0 and pos.y > 290.0:
         joy_touch_id = pointer_id
         _update_joystick(pos)
 
