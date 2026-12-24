@@ -186,3 +186,4 @@ func _gen_stealth_bgm() -> AudioStreamWAV:
             buf[idx * step_samples + j] = (sin(phase) * 0.75 + sin(phase * 2.0) * 0.25) * env * 0.32
     return _make_wav(buf, rate, true)
 
+
