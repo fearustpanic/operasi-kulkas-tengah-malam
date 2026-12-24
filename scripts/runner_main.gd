@@ -22,10 +22,17 @@ var fish_tex: Dictionary = {}
 var game_started: bool = false
 var game_over: bool = false
 var phase: int = 1
+
+# Fase 1: Ancang-ancang -> Lompat menyambar Ikan Salmon di rak atas!
 var holding_steal: bool = false
+var holding_roll_btn: bool = false
 var steal_progress: float = 0.0
-var steal_duration: float = 0.90
-var stall_world_x: float = 550.0
+var steal_duration: float = 0.48
+var steal_leaping: bool = false
+var steal_leap_t: float = 0.0
+var steal_start_pos := Vector2.ZERO
+var fish_grabbed: bool = false
+var stall_world_x: float = 520.0
 
 var scroll_x: float = 0.0
 var run_speed: float = 340.0
@@ -33,7 +40,6 @@ var distance_m: int = 0
 var level_goal_unlocked: bool = false
 var anim_t: float = 0.0
 
-# Nyawa hanya 1 hati: sekali menabrak langsung pusing "Aduhh!" & tertangkap!
 var max_hp: int = 1
 var hp: int = 1
 
@@ -41,7 +47,7 @@ var count_red_fish: int = 0
 var count_blue_fish: int = 0
 var count_biscuit: int = 0
 
-var next_spawn_x: float = 920.0
+var next_spawn_x: float = 980.0
 var platforms: Array = []
 var obstacles: Array = []
 var collectibles: Array = []
@@ -84,12 +90,13 @@ func _ready() -> void:
     add_child(bg_node)
 
     cat = RunnerCatScript.new()
-    cat.position = Vector2(260.0, GROUND_Y - 28.0)
+    cat.position = Vector2(240.0, GROUND_Y - 28.0)
     add_child(cat)
 
     controls = RunnerControlsScript.new()
     controls.connect("jump_pressed", _on_jump_input)
     controls.connect("roll_pressed", _on_roll_input)
+    controls.connect("roll_changed", _on_roll_hold_changed)
     controls.connect("steal_changed", _on_steal_hold_changed)
     add_child(controls)
 
@@ -179,7 +186,7 @@ func _setup_hud() -> void:
     hud_layer.add_child(steal_bar_panel)
 
     var s_lbl := Label.new()
-    s_lbl.text = "CURI IKAN SALMON"
+    s_lbl.text = "ANCANG-ANCANG!"
     s_lbl.position = Vector2(14, 10)
     s_lbl.add_theme_font_size_override("font_size", 13)
     s_lbl.add_theme_color_override("font_color", Color("#FFE066"))
@@ -267,7 +274,7 @@ func _on_mission_ready() -> void:
     controls.call("set_active", true)
     controls.call("set_steal_mode", true)
     get_tree().paused = false
-    ui_flow.call("show_temp_instruction", "Tahan [CURI / E / Spasi] untuk mencuri Ikan Salmon di rak atas!", 3.0)
+    ui_flow.call("show_temp_instruction", "Tahan [LOMPAT CURI / E / Spasi / Panah Atas] untuk melompat meraih Ikan Salmon!", 3.0)
 
 func _on_jump_input() -> void:
     if game_started and not game_over and phase == 2:
@@ -276,6 +283,9 @@ func _on_jump_input() -> void:
 func _on_roll_input() -> void:
     if game_started and not game_over and phase == 2:
         cat.call("try_roll", true)
+
+func _on_roll_hold_changed(is_holding: bool) -> void:
+    holding_roll_btn = is_holding
 
 func _on_steal_hold_changed(is_holding: bool) -> void:
     holding_steal = is_holding
@@ -311,49 +321,89 @@ func _process(delta: float) -> void:
     queue_redraw()
 
 func _process_steal_phase(delta: float) -> void:
-    var key_steal: bool = holding_steal or Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER)
-    var target_x := stall_world_x - 74.0
+    # Tahap 1B: Donat sedang melompat melengkung menyambar Ikan Salmon di rak atas!
+    if steal_leaping:
+        steal_leap_t += delta / 0.56
+        var t := clampf(steal_leap_t, 0.0, 1.0)
+        var p0 := steal_start_pos
+        var p1 := Vector2(stall_world_x - 10.0, 340.0) # Puncak tepat di posisi Ikan Salmon rak atas!
+        var p2 := Vector2(stall_world_x + 76.0, GROUND_Y - 28.0)
+        var omt := 1.0 - t
+        cat.position = (omt * omt) * p0 + (2.0 * omt * t) * p1 + (t * t) * p2
 
-    if cat.position.x < target_x:
-        var approach_spd := 250.0 if key_steal else 95.0
-        cat.position.x = move_toward(cat.position.x, target_x, approach_spd * delta)
+        # Tepat saat mulut Donat menyentuh Ikan Salmon di atas rak, Donat langsung menggigitnya!
+        if (not fish_grabbed) and t >= 0.48:
+            fish_grabbed = true
+            cat.call("set_carried_fish", "red")
+            cat.call("spawn_dust")
+            count_red_fish += 1
+            lbl_red.text = str(count_red_fish)
+            SoundManager.play_coin()
+            SoundManager.play_meow()
+
+        if t >= 1.0:
+            steal_leaping = false
+            cat.set("is_steal_leaping", false)
+            cat.call("land_on", GROUND_Y - 28.0)
+            _start_endless_chase()
+        return
+
+    # Tahap 1A: Mendekat ke depan lapak -> ancang-ancang -> lompat meraih ikan!
+    var key_steal: bool = holding_steal or Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_ENTER)
+    var pounce_x := stall_world_x - 102.0
+
+    if cat.position.x < pounce_x:
+        var approach_spd := 260.0 if key_steal else 120.0
+        cat.position.x = move_toward(cat.position.x, pounce_x, approach_spd * delta)
         cat.set("is_running_anim", true)
+        cat.set("is_crouching_pounce", false)
     else:
         cat.set("is_running_anim", false)
-
-    if key_steal and cat.position.x >= target_x - 16.0:
-        steal_progress += delta
-        steal_bar_panel.visible = true
-        steal_bar.value = (steal_progress / steal_duration) * 100.0
-        if int(steal_progress * 10.0) != int((steal_progress - delta) * 10.0):
-            SoundManager.play_tick()
-        if steal_progress >= steal_duration:
-            _start_endless_chase()
-    elif steal_progress > 0.0:
-        steal_progress = maxf(0.0, steal_progress - delta * 1.4)
-        steal_bar.value = (steal_progress / steal_duration) * 100.0
-        steal_bar_panel.visible = steal_progress > 0.05
+        if key_steal:
+            cat.set("is_crouching_pounce", true)
+            steal_progress += delta
+            steal_bar_panel.visible = true
+            steal_bar.value = (steal_progress / steal_duration) * 100.0
+            if int(steal_progress * 10.0) != int((steal_progress - delta) * 10.0):
+                SoundManager.play_tick()
+            if steal_progress >= steal_duration:
+                # Mulai lompatan menyambar ikan!
+                steal_bar_panel.visible = false
+                cat.set("is_crouching_pounce", false)
+                cat.set("is_steal_leaping", true)
+                cat.set("is_grounded", false)
+                cat.call("spawn_dust")
+                steal_leaping = true
+                steal_leap_t = 0.0
+                steal_start_pos = cat.position
+                SoundManager.play_jump()
+        else:
+            cat.set("is_crouching_pounce", false)
+            if steal_progress > 0.0:
+                steal_progress = maxf(0.0, steal_progress - delta * 1.4)
+                steal_bar.value = (steal_progress / steal_duration) * 100.0
+                steal_bar_panel.visible = steal_progress > 0.05
 
 func _start_endless_chase() -> void:
     phase = 2
     steal_bar_panel.visible = false
-    cat.call("set_carried_fish", "red")
     cat.set("is_running_anim", true)
-    count_red_fish += 1
-    lbl_red.text = str(count_red_fish)
 
     controls.call("set_steal_mode", false)
     SoundManager.play_alarm()
-    SoundManager.play_meow()
     SoundManager.set_panic_mode(true)
-    SoundManager.speak_dialog("Woi! Ikan Salmon mahal dicuri! Kejar kucing gembul itu!", 0.95, 1.12)
+    SoundManager.speak_dialog("Woi! Ikan Salmon mahal disambar! Kejar kucing gembul itu!", 0.95, 1.12)
 
     shout_timer = 0.0
     shout_panel.visible = true
-    ui_flow.call("show_temp_instruction", "WARGA MENGEJAR! [Panah Atas/W] Lompat 2x  |  [Spasi/Panah Bawah] Berguling!", 3.0)
+    ui_flow.call("show_temp_instruction", "KABUR! [Panah Atas/W] Lompat 2x  |  Tahan [Spasi/Panah Bawah/GULING] Lewat Kolong!", 3.0)
 
 func _process_chase_phase(delta: float) -> void:
     cat.position.x = lerpf(cat.position.x, CAT_CHASE_X, 4.5 * delta)
+
+    # Sinkronkan status tahan tombol guling (Spasi / Panah Bawah / S / Tombol Mobile)
+    var hold_roll: bool = holding_roll_btn or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
+    cat.set("keep_rolling", hold_roll)
 
     var max_spd := 640.0 if GameState.current_level == 1 else 720.0
     run_speed = minf(max_spd, run_speed + 7.5 * delta)
@@ -370,7 +420,6 @@ func _process_chase_phase(delta: float) -> void:
         SoundManager.play_victory()
         ui_flow.call("show_temp_instruction", "300m TERCAPAI! Level 2 terbuka - terus lari kejar rekor!", 3.0)
 
-    # Pengejar bergerak dinamis tepat di belakang Donat di atas jalan aspal yang utuh
     chaser_offset = 18.0 + sin(anim_t * 1.8) * 16.0
 
     shout_timer -= delta
@@ -409,12 +458,30 @@ func _process_chase_phase(delta: float) -> void:
     if not landed and cat.position.y + 28.0 < GROUND_Y - 2.0:
         cat.set("is_grounded", false)
 
+    # Deteksi apakah Donat sedang tepat di bawah kolong mobil/plang agar tidak berdiri duluan!
+    var has_overhead: bool = false
+    for ob_item in obstacles:
+        var ob: Dictionary = ob_item
+        var k_ob: String = str(ob["kind"])
+        if k_ob == "roadblock" or k_ob == "parked_car":
+            var ox0: float = float(ob["x"]) - 28.0
+            var ox1: float = float(ob["x"]) + float(ob["w"]) + 28.0
+            if cat_world_x >= ox0 and cat_world_x <= ox1 and cat.position.y >= GROUND_Y - 56.0:
+                has_overhead = true
+                break
+    cat.set("under_ceiling", has_overhead)
+
     var cat_box: Rect2 = cat.call("get_hitbox")
     var world_cat_box := Rect2(cat_box.position + Vector2(scroll_x, 0.0), cat_box.size)
+    var cat_is_rolling: bool = bool(cat.get("is_rolling"))
 
     for ob_item in obstacles:
         var ob: Dictionary = ob_item
         if bool(ob["hit"]):
+            continue
+        var k_ob: String = str(ob["kind"])
+        # Jaminan 100% lolos kolong mobil & plang oranye saat berguling di tanah!
+        if (k_ob == "roadblock" or k_ob == "parked_car") and cat_is_rolling and cat.position.y >= GROUND_Y - 46.0:
             continue
         var ob_rect := Rect2(Vector2(float(ob["x"]), float(ob["y"])), Vector2(float(ob["w"]), float(ob["h"])))
         if world_cat_box.intersects(ob_rect):
@@ -495,34 +562,32 @@ func _generate_chunks_ahead() -> void:
         var x0 := next_spawn_x
 
         if pattern == 0:
-            # Plang Perbaikan Penutup Jalan Berwarna Oranye (GULING di kolongnya!) + Biskuit di bawah
-            obstacles.append({"x": x0 + 90.0, "y": GROUND_Y - 110.0, "w": 124.0, "h": 78.0, "kind": "roadblock", "hit": false})
+            # Plang Perbaikan Jalan Oranye (kolong 44px di bawah!)
+            obstacles.append({"x": x0 + 90.0, "y": GROUND_Y - 108.0, "w": 124.0, "h": 64.0, "kind": "roadblock", "hit": false})
             for i in range(3):
                 collectibles.append({"x": x0 + 106.0 + float(i) * 44.0, "y": GROUND_Y - 20.0, "kind": "biscuit", "collected": false})
-            next_spawn_x += 410.0
+            next_spawn_x += 420.0
 
         elif pattern == 1:
-            # Keranjang Semangka & Jeruk Pasar (LOMPAT!) + lengkungan Ikan Salmon
-            obstacles.append({"x": x0 + 85.0, "y": GROUND_Y - 56.0, "w": 66.0, "h": 56.0, "kind": "watermelon", "hit": false})
+            obstacles.append({"x": x0 + 85.0, "y": GROUND_Y - 54.0, "w": 64.0, "h": 54.0, "kind": "watermelon", "hit": false})
             for i in range(4):
                 var arc_y := GROUND_Y - 96.0 - sin(float(i) / 3.0 * PI) * 85.0
                 collectibles.append({"x": x0 + 48.0 + float(i) * 52.0, "y": arc_y, "kind": "red", "collected": false})
             next_spawn_x += 390.0
 
         elif pattern == 2:
-            # Mobil Pasar Terparkir (GULING melewati kolong mobil!) + Biskuit di kolong & Ikan Salmon di atas atap
-            obstacles.append({"x": x0 + 75.0, "y": GROUND_Y - 118.0, "w": 162.0, "h": 86.0, "kind": "parked_car", "hit": false})
+            # Mobil Pasar Terparkir (kolong 44px di bawah!)
+            obstacles.append({"x": x0 + 75.0, "y": GROUND_Y - 122.0, "w": 162.0, "h": 78.0, "kind": "parked_car", "hit": false})
             for i in range(3):
                 collectibles.append({"x": x0 + 108.0 + float(i) * 46.0, "y": GROUND_Y - 20.0, "kind": "biscuit", "collected": false})
             for i in range(3):
-                collectibles.append({"x": x0 + 102.0 + float(i) * 52.0, "y": GROUND_Y - 165.0, "kind": "red", "collected": false})
-            next_spawn_x += 460.0
+                collectibles.append({"x": x0 + 102.0 + float(i) * 52.0, "y": GROUND_Y - 168.0, "kind": "red", "collected": false})
+            next_spawn_x += 470.0
 
         elif pattern == 3:
-            # 2 Platform Tenda Bertingkat + Karung Beras Gembung
             platforms.append({"x": x0 + 40.0, "y": 445.0, "w": 165.0, "col_idx": 1})
             platforms.append({"x": x0 + 250.0, "y": 340.0, "w": 175.0, "col_idx": 2})
-            obstacles.append({"x": x0 + 275.0, "y": GROUND_Y - 56.0, "w": 72.0, "h": 56.0, "kind": "rice_sacks", "hit": false})
+            obstacles.append({"x": x0 + 275.0, "y": GROUND_Y - 54.0, "w": 70.0, "h": 54.0, "kind": "rice_sacks", "hit": false})
             for i in range(3):
                 collectibles.append({"x": x0 + 68.0 + float(i) * 46.0, "y": 398.0, "kind": "blue", "collected": false})
             for i in range(3):
@@ -530,13 +595,12 @@ func _generate_chunks_ahead() -> void:
             next_spawn_x += 535.0
 
         else:
-            # Kombo Jalanan: Ember Ikan (LOMPAT!) -> Plang Perbaikan Jalan Oranye (GULING!) + Tenda di atas
-            obstacles.append({"x": x0 + 50.0, "y": GROUND_Y - 52.0, "w": 56.0, "h": 52.0, "kind": "fish_bucket", "hit": false})
-            obstacles.append({"x": x0 + 250.0, "y": GROUND_Y - 110.0, "w": 124.0, "h": 78.0, "kind": "roadblock", "hit": false})
+            obstacles.append({"x": x0 + 50.0, "y": GROUND_Y - 50.0, "w": 54.0, "h": 50.0, "kind": "fish_bucket", "hit": false})
+            obstacles.append({"x": x0 + 250.0, "y": GROUND_Y - 108.0, "w": 124.0, "h": 64.0, "kind": "roadblock", "hit": false})
             platforms.append({"x": x0 + 235.0, "y": 395.0, "w": 155.0, "col_idx": 0})
             for i in range(3):
                 collectibles.append({"x": x0 + 265.0 + float(i) * 46.0, "y": 348.0, "kind": "blue", "collected": false})
-            next_spawn_x += 520.0
+            next_spawn_x += 525.0
 
 func _cleanup_passed_objects() -> void:
     var cut_x := scroll_x - 360.0
@@ -603,7 +667,6 @@ func _draw() -> void:
         _draw_chaser_crowd(outline)
 
 func _draw_japanese_street_road(outline: Color) -> void:
-    # Jalan aspal & trotoar pasar yang utuh (tanpa genangan air!)
     draw_rect(Rect2(Vector2(0, GROUND_Y), Vector2(1280, 18)), Color("#C9D1D9"), true)
     draw_rect(Rect2(Vector2(0, GROUND_Y + 18), Vector2(1280, 140)), Color("#5C6773"), true)
     draw_line(Vector2(0, GROUND_Y), Vector2(1280, GROUND_Y), outline, 3.5)
@@ -617,77 +680,64 @@ func _draw_japanese_street_road(outline: Color) -> void:
         draw_rect(Rect2(Vector2(tx + 18, GROUND_Y + 62), Vector2(68, 10)), Color("#EDF2F7"), true)
 
 func _draw_orange_roadblock(ox: float, oy: float, ow: float, oh: float, outline: Color) -> void:
-    # Plang Perbaikan Penutup Jalan Berwarna Oranye (kolong bawah terbuka lebar untuk BERGULING!)
     var leg_col := Color("#495057")
     var orange_col := Color("#FF6B00")
     var white_col := Color("#FFF8EE")
 
-    # Kaki penyangga tipis di ujung kiri & kanan menyentuh trotoar
-    draw_line(Vector2(ox + 10, oy + 18), Vector2(ox + 4, GROUND_Y), outline, 8.0)
-    draw_line(Vector2(ox + 10, oy + 18), Vector2(ox + 4, GROUND_Y), leg_col, 4.0)
-    draw_line(Vector2(ox + ow - 10, oy + 18), Vector2(ox + ow - 4, GROUND_Y), outline, 8.0)
-    draw_line(Vector2(ox + ow - 10, oy + 18), Vector2(ox + ow - 4, GROUND_Y), leg_col, 4.0)
+    draw_line(Vector2(ox + 10, oy + 14), Vector2(ox + 4, GROUND_Y), outline, 8.0)
+    draw_line(Vector2(ox + 10, oy + 14), Vector2(ox + 4, GROUND_Y), leg_col, 4.0)
+    draw_line(Vector2(ox + ow - 10, oy + 14), Vector2(ox + ow - 4, GROUND_Y), outline, 8.0)
+    draw_line(Vector2(ox + ow - 10, oy + 14), Vector2(ox + ow - 4, GROUND_Y), leg_col, 4.0)
 
-    # Lampu peringatan oranye berkedip di puncak kiri & kanan plang
     var blink := 0.55 + 0.45 * absf(sin(anim_t * 8.0 + ox * 0.02))
     for lx in [ox + 18.0, ox + ow - 18.0]:
-        draw_circle(Vector2(lx, oy + 4), 16.0 * blink, Color(1.0, 0.55, 0.0, 0.32 * blink))
-        draw_circle(Vector2(lx, oy + 4), 8.0, outline)
-        draw_circle(Vector2(lx, oy + 4), 5.8, Color("#FFB703") if blink > 0.7 else orange_col)
+        draw_circle(Vector2(lx, oy), 16.0 * blink, Color(1.0, 0.55, 0.0, 0.32 * blink))
+        draw_circle(Vector2(lx, oy), 8.0, outline)
+        draw_circle(Vector2(lx, oy), 5.8, Color("#FFB703") if blink > 0.7 else orange_col)
 
-    # Papan palang utama berwarna Oranye Terang dengan garis putih diagonal (y = oy+14 .. GROUND_Y-36)
-    var board_rect := Rect2(Vector2(ox, oy + 14), Vector2(ow, 56))
+    var board_rect := Rect2(Vector2(ox, oy + 10), Vector2(ow, 52))
     draw_rect(board_rect, orange_col, true)
-    # Garis-garis strip putih tegas khas plang proyek jalan
     for sx in range(8, int(ow) - 18, 28):
         var stripe := PackedVector2Array([
-            Vector2(ox + float(sx), oy + 16),
-            Vector2(ox + float(sx) + 12.0, oy + 16),
-            Vector2(ox + float(sx) + 2.0, oy + 68),
-            Vector2(ox + float(sx) - 8.0, oy + 68)
+            Vector2(ox + float(sx), oy + 12),
+            Vector2(ox + float(sx) + 12.0, oy + 12),
+            Vector2(ox + float(sx) + 2.0, oy + 60),
+            Vector2(ox + float(sx) - 8.0, oy + 60)
         ])
         draw_colored_polygon(stripe, white_col)
     draw_rect(board_rect, outline, false, 3.5)
-
-    # Bayangan tipis di aspal menandakan celah kolong terbuka
     draw_rect(Rect2(Vector2(ox + 14, GROUND_Y - 4), Vector2(ow - 28, 6)), Color(0, 0, 0, 0.22), true)
 
 func _draw_parked_car(ox: float, oy: float, ow: float, oh: float, outline: Color) -> void:
-    # Mobil Boks / Van Pasar Terparkir (kolong tinggi antara roda depan & belakang untuk BERGULING!)
     var body_col := Color("#4EA8DE")
     var roof_col := Color("#EBF8FF")
-    var chassis_bottom := GROUND_Y - 34.0
+    var chassis_bottom := GROUND_Y - 42.0
 
-    # Bayangan kolong mobil di aspal
     draw_rect(Rect2(Vector2(ox + 14, GROUND_Y - 5), Vector2(ow - 28, 8)), Color(0, 0, 0, 0.26), true)
 
-    # Roda kiri & kanan di ujung mobil (menyisakan kolong luas di tengah!)
-    for wx in [ox + 26.0, ox + ow - 26.0]:
-        draw_circle(Vector2(wx, GROUND_Y - 17.0), 17.0, outline)
-        draw_circle(Vector2(wx, GROUND_Y - 17.0), 13.0, Color("#2B2D42"))
-        draw_circle(Vector2(wx, GROUND_Y - 17.0), 6.5, Color("#CED4DA"))
+    # Roda kiri & kanan (kolong tinggi & lega di bagian tengah!)
+    for wx in [ox + 22.0, ox + ow - 22.0]:
+        draw_circle(Vector2(wx, GROUND_Y - 19.0), 19.0, outline)
+        draw_circle(Vector2(wx, GROUND_Y - 19.0), 14.5, Color("#2B2D42"))
+        draw_circle(Vector2(wx, GROUND_Y - 19.0), 7.0, Color("#CED4DA"))
 
-    # Badan mobil kotak-bulat khas mobil kei-van pasar Jepang (di atas kolong!)
-    var lower_rect := Rect2(Vector2(ox, chassis_bottom - 44.0), Vector2(ow, 44.0))
-    var upper_rect := Rect2(Vector2(ox + 14.0, oy + 4.0), Vector2(ow - 34.0, 44.0))
+    var lower_rect := Rect2(Vector2(ox, chassis_bottom - 42.0), Vector2(ow, 42.0))
+    var upper_rect := Rect2(Vector2(ox + 14.0, oy), Vector2(ow - 34.0, 42.0))
     draw_rect(upper_rect, roof_col, true)
     draw_rect(upper_rect, outline, false, 3.5)
     draw_rect(lower_rect, body_col, true)
     draw_rect(lower_rect, outline, false, 3.5)
 
-    # Garis aksen oranye di samping mobil & bumper depan-belakang
-    draw_rect(Rect2(Vector2(ox + 4, chassis_bottom - 22.0), Vector2(ow - 8, 8)), Color("#FF9408"), true)
+    draw_rect(Rect2(Vector2(ox + 4, chassis_bottom - 20.0), Vector2(ow - 8, 8)), Color("#FF9408"), true)
     draw_rect(Rect2(Vector2(ox - 4, chassis_bottom - 10.0), Vector2(14, 10)), Color("#ADB5BD"), true)
     draw_rect(Rect2(Vector2(ox + ow - 10, chassis_bottom - 10.0), Vector2(14, 10)), Color("#ADB5BD"), true)
 
-    # Kaca jendela depan & samping
-    draw_rect(Rect2(Vector2(ox + 22, oy + 12), Vector2(36, 26)), Color("#1D3557"), true)
-    draw_rect(Rect2(Vector2(ox + 66, oy + 12), Vector2(66, 26)), Color("#1D3557"), true)
-    draw_line(Vector2(ox + 26, oy + 32), Vector2(ox + 42, oy + 16), Color(1, 1, 1, 0.35), 3.0)
+    draw_rect(Rect2(Vector2(ox + 22, oy + 8), Vector2(36, 26)), Color("#1D3557"), true)
+    draw_rect(Rect2(Vector2(ox + 66, oy + 8), Vector2(66, 26)), Color("#1D3557"), true)
+    draw_line(Vector2(ox + 26, oy + 28), Vector2(ox + 42, oy + 12), Color(1, 1, 1, 0.35), 3.0)
 
-    # Lampu depan kuning & lampu belakang merah
-    draw_rect(Rect2(Vector2(ox + 2, chassis_bottom - 34.0), Vector2(8, 12)), Color("#FFE066"), true)
-    draw_rect(Rect2(Vector2(ox + ow - 10, chassis_bottom - 34.0), Vector2(8, 12)), Color("#FF595E"), true)
+    draw_rect(Rect2(Vector2(ox + 2, chassis_bottom - 32.0), Vector2(8, 12)), Color("#FFE066"), true)
+    draw_rect(Rect2(Vector2(ox + ow - 10, chassis_bottom - 32.0), Vector2(8, 12)), Color("#FF595E"), true)
 
 func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
     draw_line(Vector2(sx - 88, 360), Vector2(sx - 88, GROUND_Y), outline, 7.0)
@@ -706,10 +756,11 @@ func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
 
     draw_rect(Rect2(Vector2(sx - 76, 456), Vector2(152, 26)), Color("#FFF3BF"), true)
     draw_rect(Rect2(Vector2(sx - 76, 456), Vector2(152, 26)), outline, false, 2.5)
-    if phase == 1:
+    # Ikan Salmon tetap diam di rak atas sampai benar-benar disambar Donat saat melompat!
+    if not fish_grabbed:
         var pulse := 1.0 + sin(anim_t * 6.0) * 0.12
-        draw_circle(Vector2(sx, 444), 38.0 * pulse, Color(1.0, 0.88, 0.35, 0.34))
-        draw_texture_rect(fish_tex["red"], Rect2(Vector2(sx - 50, 424), Vector2(100, 44)), false)
+        draw_circle(Vector2(sx, 442), 38.0 * pulse, Color(1.0, 0.88, 0.35, 0.34))
+        draw_texture_rect(fish_tex["red"], Rect2(Vector2(sx - 50, 422), Vector2(100, 44)), false)
 
 func _draw_watermelon_basket(bottom_center: Vector2, outline: Color) -> void:
     var c := bottom_center
@@ -777,7 +828,6 @@ func _draw_runner_person(pos: Vector2, shirt: Color, hair: Color, has_net: bool,
         draw_arc(arm_end + Vector2(32, -22), 12.0, 0.0, TAU, 14, Color("#FFF8EE"), 2.5)
 
 func _on_hud_draw() -> void:
-    # Hanya 1 hati nyawa di kiri atas!
     for i in range(max_hp):
         _draw_heart(hud_art, Vector2(56.0 + float(i) * 58.0, 42.0), i < hp)
 

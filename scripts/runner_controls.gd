@@ -2,6 +2,7 @@ extends CanvasLayer
 
 signal jump_pressed
 signal roll_pressed
+signal roll_changed(holding: bool)
 signal steal_changed(holding: bool)
 
 const MOUSE_ID := -99
@@ -35,7 +36,7 @@ func _ready() -> void:
 
     lbl_roll = _make_label("GULING", roll_pos, 18)
     lbl_jump = _make_label("LOMPAT", jump_pos, 20)
-    lbl_steal = _make_label("TAHAN\nCURI", steal_pos, 20)
+    lbl_steal = _make_label("LOMPAT\nCURI", steal_pos, 20)
     set_steal_mode(true)
 
 func _make_label(txt: String, center: Vector2, fsize: int) -> Label:
@@ -55,7 +56,9 @@ func set_active(state: bool) -> void:
     active_gameplay = state
     visible = state
     if not state:
-        roll_touch = -1
+        if roll_touch != -1:
+            roll_touch = -1
+            emit_signal("roll_changed", false)
         jump_touch = -1
         if steal_touch != -1:
             steal_touch = -1
@@ -80,17 +83,17 @@ func set_steal_mode(is_steal: bool) -> void:
 func _on_draw() -> void:
     if steal_mode:
         var col := Color("#FFE066") if steal_touch == -1 else Color("#FFF3BF")
-        pad_node.draw_circle(steal_pos, steal_rad + 6.0, Color("#2B1B12"))
+        pad_node.draw_circle(steal_pos, steal_rad + 6.0, Color("#200B38"))
         pad_node.draw_circle(steal_pos, steal_rad, col)
         pad_node.draw_arc(steal_pos, steal_rad - 6.0, 0.0, TAU, 36, Color("#FFF9DB"), 3.0)
     else:
         var r_col := Color(0.95, 0.80, 0.65, 0.85) if roll_touch == -1 else Color("#FFF0D9")
-        pad_node.draw_circle(roll_pos, roll_rad + 4.0, Color("#2B1B12"))
+        pad_node.draw_circle(roll_pos, roll_rad + 4.0, Color("#200B38"))
         pad_node.draw_circle(roll_pos, roll_rad, r_col)
         pad_node.draw_arc(roll_pos, roll_rad - 5.0, 0.0, TAU, 36, Color("#FFF4E6"), 3.0)
 
         var j_col := Color(0.55, 0.91, 0.60, 0.88) if jump_touch == -1 else Color("#D3F9D8")
-        pad_node.draw_circle(jump_pos, jump_rad + 4.0, Color("#2B1B12"))
+        pad_node.draw_circle(jump_pos, jump_rad + 4.0, Color("#200B38"))
         pad_node.draw_circle(jump_pos, jump_rad, j_col)
         pad_node.draw_arc(jump_pos, jump_rad - 5.0, 0.0, TAU, 36, Color("#EBFBEE"), 3.0)
 
@@ -128,6 +131,7 @@ func _on_down(pid: int, pos: Vector2) -> void:
         elif roll_touch == -1 and pos.distance_to(roll_pos) <= roll_rad + 24.0:
             roll_touch = pid
             emit_signal("roll_pressed")
+            emit_signal("roll_changed", true)
             pad_node.queue_redraw()
 
 func _on_up(pid: int) -> void:
@@ -140,4 +144,5 @@ func _on_up(pid: int) -> void:
         pad_node.queue_redraw()
     elif pid == roll_touch:
         roll_touch = -1
+        emit_signal("roll_changed", false)
         pad_node.queue_redraw()

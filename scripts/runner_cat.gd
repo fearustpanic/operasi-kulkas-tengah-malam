@@ -7,11 +7,14 @@ var is_grounded: bool = true
 var jumps_left: int = 2
 var is_rolling: bool = false
 var roll_timer: float = 0.0
+var keep_rolling: bool = false
+var under_ceiling: bool = false
 var pass_through_timer: float = 0.0
 
-# "none", "red" (Ikan Salmon), atau "blue" (Ikan Asin)
 var carried_fish: String = "none"
 var is_running_anim: bool = false
+var is_crouching_pounce: bool = false
+var is_steal_leaping: bool = false
 var is_captured: bool = false
 var is_dizzy: bool = false
 var is_sulky: bool = false
@@ -64,6 +67,8 @@ func set_captured(state: bool) -> void:
     is_captured = state
     if state:
         is_rolling = false
+        keep_rolling = false
+        under_ceiling = false
         roll_timer = 0.0
         visual_scale = Vector2.ONE
     queue_redraw()
@@ -81,8 +86,14 @@ func set_sulky(state: bool) -> void:
 func get_mouth_position() -> Vector2:
     return position + Vector2(36.0, 2.0)
 
+func spawn_dust() -> void:
+    dust_particles.restart()
+
 func try_jump() -> void:
     if is_captured or jumps_left <= 0:
+        return
+    # Jika sedang tepat di bawah kolong mobil/plang, tahan lompat agar kepala tidak terbentur!
+    if is_rolling and under_ceiling:
         return
     is_rolling = false
     roll_timer = 0.0
@@ -97,15 +108,15 @@ func try_roll(drop_down: bool = false) -> void:
     if is_captured:
         return
     is_rolling = true
-    roll_timer = 0.68
+    roll_timer = 0.85
     if drop_down:
         pass_through_timer = 0.28
         if is_grounded:
             position.y += 6.0
             is_grounded = false
     if not is_grounded:
-        vel_y = maxf(vel_y, 580.0)
-    visual_scale = Vector2(1.16, 0.86)
+        vel_y = maxf(vel_y, 620.0)
+    visual_scale = Vector2(1.16, 0.84)
     dust_particles.restart()
     SoundManager.play_disguise(true)
 
@@ -119,9 +130,8 @@ func land_on(surface_y: float) -> void:
     jumps_left = 2
 
 func get_hitbox() -> Rect2:
-    # Saat berguling, tinggi hitbox hanya 24px di dasar tanah agar mulus lewat kolong mobil/plang!
     if is_rolling:
-        return Rect2(position + Vector2(-22, 4), Vector2(44, 24))
+        return Rect2(position + Vector2(-20, 8), Vector2(40, 20))
     return Rect2(position + Vector2(-24, -22), Vector2(48, 50))
 
 func _process(delta: float) -> void:
@@ -138,21 +148,26 @@ func _process(delta: float) -> void:
 
     if pass_through_timer > 0.0:
         pass_through_timer = maxf(0.0, pass_through_timer - delta)
-    if is_rolling:
-        roll_timer -= delta
-        if roll_timer <= 0.0:
-            is_rolling = false
 
-    if is_running_anim:
+    if is_rolling:
+        if keep_rolling or under_ceiling:
+            roll_timer = maxf(roll_timer, 0.14)
+        else:
+            roll_timer -= delta
+            if roll_timer <= 0.0:
+                is_rolling = false
+
+    if is_running_anim or is_rolling:
         run_phase += delta * (14.0 if is_grounded else 8.0)
     else:
         run_phase += delta * 3.5
 
-    visual_scale = visual_scale.lerp(Vector2.ONE, 11.0 * delta)
+    var target_scale := Vector2(1.22, 0.78) if is_crouching_pounce else Vector2.ONE
+    visual_scale = visual_scale.lerp(target_scale, 12.0 * delta)
     queue_redraw()
 
 func _draw() -> void:
-    if is_grounded and not is_captured:
+    if is_grounded and not is_captured and not is_steal_leaping:
         draw_rect(Rect2(Vector2(-26, 26), Vector2(52, 8)), Color(0, 0, 0, 0.28), true)
 
     var tex: Texture2D = cat_textures["idle"]
@@ -170,15 +185,21 @@ func _draw() -> void:
         else:
             tex = cat_textures["jump"] if (int(run_phase) % 2 == 0) else cat_textures["run1"]
             bob_y = sin(run_phase) * 2.0
+    elif is_steal_leaping:
+        tex = cat_textures["jump"]
+        rot = -0.18 if carried_fish == "none" else 0.14
     elif is_rolling:
-        tex = cat_textures["roll1"] if (int(run_phase * 1.4) % 2 == 0) else cat_textures["roll2"]
-        rot = run_phase * 0.7
+        tex = cat_textures["roll1"] if (int(run_phase * 1.5) % 2 == 0) else cat_textures["roll2"]
+        rot = run_phase * 0.8
+        bob_y = 6.0
     elif not is_grounded:
         tex = cat_textures["jump"]
         rot = clampf(vel_y * 0.00028, -0.18, 0.22)
     elif is_running_anim:
         tex = cat_textures["run1"] if (int(run_phase) % 2 == 0) else cat_textures["run2"]
         bob_y = -absf(sin(run_phase * 0.8)) * 3.5
+    elif is_crouching_pounce:
+        bob_y = 6.0
 
     draw_set_transform(Vector2(0, bob_y), rot, visual_scale)
 
@@ -192,7 +213,6 @@ func _draw() -> void:
 
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-    # Efek 3 bintang kuning berputar di atas kepala saat pusing kesakitan "Aduhh!"
     if is_dizzy:
         var center := Vector2(2, -40)
         draw_set_transform(center, 0.0, Vector2(1.4, 0.42))
