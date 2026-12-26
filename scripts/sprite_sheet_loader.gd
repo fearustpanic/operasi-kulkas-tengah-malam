@@ -19,26 +19,66 @@ static func load_single_texture(base_name: String) -> Texture2D:
     GameState.sprite_cache[cache_key] = tex
     return tex
 
-static func load_sheet(base_name: String, cols: int = 3, rows: int = 2, inner_clear_cells: Array = []) -> Array[Texture2D]:
-    if GameState.sprite_cache.has(base_name):
-        return GameState.sprite_cache[base_name]
+static func load_sheet(base_name: String, cols: int = 3, rows: int = 2, inner_clear_cells: Array = [], crop_top_ratios: Dictionary = {}) -> Array[Texture2D]:
+    var cache_key := "%s_%dx%d" % [base_name, cols, rows]
+    if GameState.sprite_cache.has(cache_key):
+        return GameState.sprite_cache[cache_key]
 
-    var empty_arr: Array[Texture2D] = []
+    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, inner_clear_cells, crop_top_ratios)
+    var frames: Array[Texture2D] = []
+    for im in images:
+        frames.append(ImageTexture.create_from_image(im))
+
+    GameState.sprite_cache[cache_key] = frames
+    return frames
+
+static func load_donat_skin(skin_idx: int) -> Array[Texture2D]:
+    var cache_key := "donat_skin_%d" % skin_idx
+    if GameState.sprite_cache.has(cache_key):
+        return GameState.sprite_cache[cache_key]
+
+    var base_images: Array[Image] = []
+    if GameState.sprite_cache.has("donat_base_images"):
+        base_images = GameState.sprite_cache["donat_base_images"]
+    else:
+        base_images = _extract_sheet_images("donat_sheet", 3, 2, [], {})
+        GameState.sprite_cache["donat_base_images"] = base_images
+
+    var frames: Array[Texture2D] = []
+    for im in base_images:
+        if skin_idx == 0:
+            frames.append(ImageTexture.create_from_image(im))
+        else:
+            var recolored: Image = _recolor_donat_fur(im, skin_idx)
+            frames.append(ImageTexture.create_from_image(recolored))
+
+    GameState.sprite_cache[cache_key] = frames
+    return frames
+
+static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner_clear_cells: Array, crop_top_ratios: Dictionary) -> Array[Image]:
+    var result: Array[Image] = []
     var found_path: String = _find_asset_path(base_name)
     if found_path == "":
         print("[SpriteSheetLoader] File belum ditemukan: assets/sprites/%s.(jpg/png)" % base_name)
-        GameState.sprite_cache[base_name] = empty_arr
-        return empty_arr
+        return result
 
     var src_img := Image.load_from_file(found_path)
     if src_img == null or src_img.is_empty():
-        GameState.sprite_cache[base_name] = empty_arr
-        return empty_arr
+        return result
 
     src_img.convert(Image.FORMAT_RGBA8)
-    var cw: int = src_img.get_width() / cols
-    var ch: int = src_img.get_height() / rows
-    var frames: Array[Texture2D] = []
+    var sw: int = src_img.get_width()
+    var sh: int = src_img.get_height()
+    var cw: int = sw / cols
+    var ch: int = sh / rows
+
+    # Hapus potensi tanda air kecil di pojok kanan bawah gambar agar sel terakhir tidak terpotong melebar!
+    var bg_sample: Color = src_img.get_pixel(4, 4)
+    var wm_w: int = int(float(sw) * 0.08)
+    var wm_h: int = int(float(sh) * 0.12)
+    for y in range(sh - wm_h, sh):
+        for x in range(sw - wm_w, sw):
+            src_img.set_pixel(x, y, bg_sample)
 
     var cell_idx: int = 0
     for r in range(rows):
@@ -51,16 +91,68 @@ static func load_sheet(base_name: String, cols: int = 3, rows: int = 2, inner_cl
             _strip_outer_background(cell, clear_inner)
             var used: Rect2i = cell.get_used_rect()
             if used.size.x > 4 and used.size.y > 4:
+                if crop_top_ratios.has(cell_idx):
+                    var keep_ratio: float = float(crop_top_ratios[cell_idx])
+                    used.size.y = maxi(8, int(round(float(used.size.y) * keep_ratio)))
                 var pad: int = 2
                 var cropped := Image.create_empty(used.size.x + pad * 2, used.size.y + pad * 2, false, Image.FORMAT_RGBA8)
                 cropped.blit_rect(cell, used, Vector2i(pad, pad))
-                frames.append(ImageTexture.create_from_image(cropped))
+                result.append(cropped)
             else:
-                frames.append(ImageTexture.create_from_image(cell))
+                result.append(cell)
             cell_idx += 1
 
-    GameState.sprite_cache[base_name] = frames
-    return frames
+    return result
+
+static func _recolor_donat_fur(src: Image, skin_idx: int) -> Image:
+    var img: Image = src.duplicate()
+    var w: int = img.get_width()
+    var h: int = img.get_height()
+
+    for y in range(h):
+        for x in range(w):
+            var c: Color = img.get_pixel(x, y)
+            if c.a < 0.5:
+                continue
+            var hue: float = c.h
+            var sat: float = c.s
+            var val: float = c.v
+
+            # Targetkan HANYA bulu oranye & belang coklat-oranye Donat (outline, ikan merah/hijau/biru, & bintang kuning aman!)
+            var is_orange_fur: bool = (hue >= 0.032 and hue <= 0.130 and sat >= 0.24 and val >= 0.25)
+            if not is_orange_fur:
+                continue
+
+            var nc: Color = c
+            if skin_idx == 1:
+                # Moka Latte (coklat hangat lembut)
+                nc = Color.from_hsv(0.070, sat * 0.52, val * 0.72, c.a)
+            elif skin_idx == 2:
+                # Abu Mochi (abu-abu kebiruan manis)
+                nc = Color.from_hsv(0.59, sat * 0.22, lerpf(val * 0.80, 0.78, 0.20), c.a)
+            elif skin_idx == 3:
+                # Putih Salju (putih bersih dengan belang perak super halus)
+                if val < 0.74:
+                    nc = Color.from_hsv(0.09, sat * 0.14, lerpf(val, 0.86, 0.52), c.a)
+                else:
+                    nc = Color.from_hsv(0.09, sat * 0.06, lerpf(val, 0.97, 0.78), c.a)
+            elif skin_idx == 4:
+                # Belang Tiga / Calico (bercak putih, oranye, & hitam kecoklatan!)
+                var nx: float = float(x) / maxf(1.0, float(w))
+                var ny: float = float(y) / maxf(1.0, float(h))
+                var patch: float = sin(nx * 7.2 + ny * 3.4) + cos(ny * 6.2 - nx * 2.8)
+                if patch > 0.68:
+                    nc = c
+                elif patch < -0.55:
+                    nc = Color.from_hsv(0.06, sat * 0.26, val * 0.34, c.a)
+                else:
+                    nc = Color.from_hsv(0.09, sat * 0.06, lerpf(val, 0.96, 0.74), c.a)
+            elif skin_idx == 5:
+                # Stroberi Pink (pink pastel menggemaskan)
+                nc = Color.from_hsv(0.945, sat * 0.56, minf(1.0, val * 1.06), c.a)
+
+            img.set_pixel(x, y, nc)
+    return img
 
 static func _find_asset_path(base_name: String) -> String:
     for ext in ["png", "jpg", "jpeg", "webp"]:
@@ -134,7 +226,6 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 visited[n4] = 1
                 queue.append(n4)
 
-    # Bersihkan kantong biru tertutup di sela kaki plang oranye, tiang lapak, dan kolong platform
     if clear_inner_pockets:
         for y in range(h):
             for x in range(w):
@@ -147,7 +238,6 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 if (dr * dr + dg * dg + db * db) <= 0.015:
                     img.set_pixel(x, y, Color(0, 0, 0, 0))
 
-    # Bersihkan tepi tipis sisa kompresi JPEG di sekitar outline luar
     for y in range(1, h - 1):
         for x in range(1, w - 1):
             var c: Color = img.get_pixel(x, y)

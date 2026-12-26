@@ -20,8 +20,13 @@ func _ready() -> void:
     bg_tex = SheetLoader.load_single_texture("market_bg")
     _update_device_time()
 
-    for i in range(40):
-        stars.append(Vector3(randf_range(20.0, 1260.0), randf_range(12.0, 175.0), randf_range(0.0, TAU)))
+    # Bintang ditempatkan KHUSUS di pita langit paling atas (tidak menimpa awan, atap, maupun HUD kanan atas!)
+    for i in range(28):
+        var sx: float = randf_range(120.0, 1240.0)
+        var sy: float = randf_range(14.0, 102.0)
+        if sy < 66.0 and sx > 720.0:
+            sy = randf_range(74.0, 106.0)
+        stars.append(Vector3(sx, sy, randf_range(0.0, TAU)))
 
 func has_custom_bg() -> bool:
     return bg_tex != null
@@ -64,7 +69,6 @@ func _update_device_time() -> void:
         lamp_glow = 0.65
     else:
         time_period = "Malam"
-        # Nuansa malam yang lembut dan estetik (latar sedikit teduh agar Donat & rintangan menonjol!)
         bg_tint = Color("#738EC2")
         night_overlay = Color(0.06, 0.10, 0.24, 0.24)
         is_night_lights = true
@@ -72,7 +76,6 @@ func _update_device_time() -> void:
 
 func _draw() -> void:
     if bg_tex != null:
-        # Scroll 1.0x agar trotoar & jalan aspal menyatu presisi dengan langkah kaki Donat dan rintangan!
         var tile_w: float = 1280.0
         var base_x: float = -fposmod(scroll_offset, tile_w)
         for rep in range(3):
@@ -84,7 +87,6 @@ func _draw() -> void:
         if night_overlay.a > 0.01:
             draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), night_overlay, true)
 
-        # Bintang berkedip lembut di area langit saat malam/senja + pendar hangat lampu lentera
         if is_night_lights:
             for s in stars:
                 var tw := 0.35 + 0.65 * absf(sin(anim_t * 2.2 + s.z))
@@ -101,7 +103,6 @@ func _draw() -> void:
         draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color("#1B365D"), true)
 
 func _draw_soft_lamp(center: Vector2, rad: float) -> void:
-    # Pendar berlapis sangat lembut (tanpa pinggiran lingkaran kaku!)
     draw_circle(center, rad, Color(1.0, 0.85, 0.42, 0.08 * lamp_glow))
     draw_circle(center, rad * 0.62, Color(1.0, 0.90, 0.55, 0.14 * lamp_glow))
     draw_circle(center, rad * 0.30, Color(1.0, 0.95, 0.72, 0.22 * lamp_glow))

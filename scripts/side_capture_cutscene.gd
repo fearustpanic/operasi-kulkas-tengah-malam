@@ -48,7 +48,7 @@ func _ready() -> void:
     fish_textures = PixelSprites.make_fish_textures()
     rina_frames = SheetLoader.load_sheet("rina_sheet", 3, 2)
     merchant_frames = SheetLoader.load_sheet("pedagang_sheet", 3, 2)
-    items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4])
+    items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
     use_sprite_sheets = (rina_frames.size() >= 6 and merchant_frames.size() >= 6)
 
     front_overlay = Node2D.new()
@@ -338,4 +338,5 @@ func _on_front_draw() -> void:
     if swap_flash_t > 0.0:
         var mp := Vector2(rina_x + 38.0, ground_y_ref - 64.0)
         front_overlay.draw_circle(mp, 26.0 * (swap_flash_t / 0.4), Color(1.0, 0.96, 0.72, 0.65))
+
 

@@ -37,7 +37,6 @@ const DOUBLE_JUMP_FORCE := -615.0
 func _ready() -> void:
     z_index = 6
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    sheet_frames = SheetLoader.load_sheet("donat_sheet", 3, 2)
     fish_textures = PixelSprites.make_fish_textures()
     _refresh_skin_if_needed()
 
@@ -60,6 +59,7 @@ func _ready() -> void:
 func _refresh_skin_if_needed() -> void:
     if cached_skin_idx != GameState.cat_skin_index:
         cached_skin_idx = GameState.cat_skin_index
+        sheet_frames = SheetLoader.load_donat_skin(cached_skin_idx)
         cat_textures = PixelSprites.make_cat_textures(GameState.get_cat_palette())
 
 func set_carried_fish(kind: String) -> void:
@@ -175,9 +175,6 @@ func _draw() -> void:
         _draw_fallback()
 
 func _draw_from_sheet() -> void:
-    var pal: Dictionary = GameState.get_cat_palette()
-    var tint: Color = pal.get("tint", Color.WHITE)
-
     var frame_idx: int = 0
     var rot: float = 0.0
     var bob_y: float = 0.0
@@ -224,7 +221,7 @@ func _draw_from_sheet() -> void:
     var rect := Rect2(Vector2(-draw_w * 0.5, 30.0 - draw_h), Vector2(draw_w, draw_h))
     if is_rolling:
         rect = Rect2(Vector2(-draw_w * 0.5, -draw_h * 0.5), Vector2(draw_w, draw_h))
-    draw_texture_rect(tex, rect, false, tint)
+    draw_texture_rect(tex, rect, false)
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_fallback() -> void:

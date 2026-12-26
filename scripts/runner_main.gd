@@ -9,7 +9,7 @@ const PixelSprites = preload("res://scripts/pixel_sprites.gd")
 const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
 const GROUND_Y := 598.0
-const CAT_CHASE_X := 355.0
+const CAT_CHASE_X := 425.0
 const LEVEL_GOAL_METERS := 150
 
 var bg_node: Node2D
@@ -92,7 +92,7 @@ func _ready() -> void:
     merchant_frames = SheetLoader.load_sheet("pedagang_sheet", 3, 2)
     warga_frames = SheetLoader.load_sheet("warga_sheet", 3, 2)
     props_frames = SheetLoader.load_sheet("props_sheet", 3, 2, [0, 1, 3])
-    items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4])
+    items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
 
     SoundManager.set_panic_mode(false)
     SoundManager.play_bgm("cute")
@@ -142,7 +142,7 @@ func _setup_shout_bubble() -> void:
     shout_panel.size = Vector2(265, 38)
     shout_panel.visible = false
     shout_panel.z_index = 14
-    shout_panel.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#EE3316"), 14, 3))
+    shout_panel.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 8, 3))
     add_child(shout_panel)
 
     shout_label = Label.new()
@@ -435,7 +435,7 @@ func _process_chase_phase(delta: float) -> void:
         shout_label.text = shout_lines[shout_idx % shout_lines.size()]
         shout_idx += 1
         SoundManager.play_char_voice("merchant")
-    shout_panel.position = Vector2(clampf(36.0 + chaser_offset, 12.0, 420.0), GROUND_Y - 165.0 + sin(anim_t * 10.0) * 3.0)
+    shout_panel.position = Vector2(clampf(65.0 + chaser_offset, 18.0, 420.0), GROUND_Y - 178.0 + sin(anim_t * 10.0) * 3.0)
 
     var prev_bottom: float = cat.position.y + 28.0
     var vy: float = float(cat.get("vel_y"))
@@ -650,7 +650,9 @@ func _draw() -> void:
             continue
         if items_frames.size() >= 5:
             var pt: Texture2D = items_frames[3] if (int(p["col_idx"]) % 2 == 0) else items_frames[4]
-            draw_texture_rect(pt, Rect2(Vector2(sx, sy - 6.0), Vector2(sw, 96.0)), false)
+            draw_rect(Rect2(Vector2(sx + 8.0, sy + 24.0), Vector2(sw - 16.0, 12.0)), Color("#7A4E32"), true)
+            draw_rect(Rect2(Vector2(sx + 8.0, sy + 24.0), Vector2(sw - 16.0, 12.0)), outline, false, 3.0)
+            draw_texture_rect(pt, Rect2(Vector2(sx, sy - 6.0), Vector2(sw, 38.0)), false)
         else:
             draw_rect(Rect2(Vector2(sx, sy), Vector2(sw, 22)), Color("#F7C631"), true)
             draw_rect(Rect2(Vector2(sx, sy), Vector2(sw, 22)), outline, false, 3.0)
@@ -715,12 +717,12 @@ func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
 
 func _draw_chaser_crowd(outline: Color) -> void:
     var run_bob := absf(sin(anim_t * 14.0)) * 8.0
-    var base_x := 124.0 + chaser_offset
+    var base_x := 142.0 + chaser_offset
     if warga_frames.size() >= 6 and rina_frames.size() >= 6 and merchant_frames.size() >= 6:
         var w_tex: Texture2D = warga_frames[3] if (int(anim_t * 7.0) % 2 == 0) else warga_frames[4]
-        _draw_sprite_grounded(w_tex, Vector2(base_x - 88.0, GROUND_Y - run_bob), 112.0)
-        _draw_sprite_grounded(rina_frames[1], Vector2(base_x - 16.0, GROUND_Y - absf(cos(anim_t * 14.0)) * 8.0), 116.0)
-        _draw_sprite_grounded(merchant_frames[2], Vector2(base_x + 64.0, GROUND_Y - run_bob), 118.0)
+        _draw_sprite_grounded(w_tex, Vector2(base_x - 74.0, GROUND_Y - run_bob), 108.0)
+        _draw_sprite_grounded(rina_frames[1], Vector2(base_x + 4.0, GROUND_Y - absf(cos(anim_t * 14.0)) * 8.0), 112.0)
+        _draw_sprite_grounded(merchant_frames[2], Vector2(base_x + 86.0, GROUND_Y - run_bob), 114.0)
         return
     draw_circle(Vector2(base_x, GROUND_Y - 36.0), 18.0, outline)
 
@@ -735,7 +737,11 @@ func _on_hud_draw() -> void:
         var h_pos := Vector2(54.0 + float(i) * 56.0, 42.0)
         if items_frames.size() >= 6:
             var h_tint := Color.WHITE if i < hp else Color(0.25, 0.28, 0.42, 0.65)
-            hud_art.draw_texture_rect(items_frames[5], Rect2(h_pos - Vector2(22, 22), Vector2(44, 44)), false, h_tint)
+            var ht: Texture2D = items_frames[5]
+            var hasp: float = float(ht.get_width()) / maxf(1.0, float(ht.get_height()))
+            var hh: float = 38.0
+            var hw: float = hh * hasp
+            hud_art.draw_texture_rect(ht, Rect2(h_pos - Vector2(hw * 0.5, hh * 0.5), Vector2(hw, hh)), false, h_tint)
         else:
             hud_art.draw_circle(h_pos, 16.0, Color("#FF5C77") if i < hp else Color("#283655"))
 
@@ -747,14 +753,20 @@ func _on_hud_draw() -> void:
 func _draw_collectible_icon(canvas: Node2D, pos: Vector2, kind: String, sc: float) -> void:
     if items_frames.size() >= 3:
         if kind == "red":
-            var sz := Vector2(62, 30) * sc
-            canvas.draw_texture_rect(items_frames[0], Rect2(pos - sz * 0.5, sz), false)
+            var rt: Texture2D = items_frames[0]
+            var r_h: float = 30.0 * sc
+            var r_w: float = r_h * (float(rt.get_width()) / maxf(1.0, float(rt.get_height())))
+            canvas.draw_texture_rect(rt, Rect2(pos - Vector2(r_w * 0.5, r_h * 0.5), Vector2(r_w, r_h)), false)
         elif kind == "blue":
-            var sz := Vector2(58, 25) * sc
-            canvas.draw_texture_rect(items_frames[1], Rect2(pos - sz * 0.5, sz), false)
+            var bt: Texture2D = items_frames[1]
+            var b_h: float = 26.0 * sc
+            var b_w: float = b_h * (float(bt.get_width()) / maxf(1.0, float(bt.get_height())))
+            canvas.draw_texture_rect(bt, Rect2(pos - Vector2(b_w * 0.5, b_h * 0.5), Vector2(b_w, b_h)), false)
         else:
-            var sz := Vector2(36, 36) * sc
-            canvas.draw_texture_rect(items_frames[2], Rect2(pos - sz * 0.5, sz), false)
+            var kt: Texture2D = items_frames[2]
+            var k_h: float = 36.0 * sc
+            var k_w: float = k_h * (float(kt.get_width()) / maxf(1.0, float(kt.get_height())))
+            canvas.draw_texture_rect(kt, Rect2(pos - Vector2(k_w * 0.5, k_h * 0.5), Vector2(k_w, k_h)), false)
         return
 
     if kind == "red":
@@ -765,3 +777,4 @@ func _draw_collectible_icon(canvas: Node2D, pos: Vector2, kind: String, sc: floa
         canvas.draw_texture_rect(fish_tex["blue"], Rect2(pos - sz * 0.5, sz), false)
     else:
         canvas.draw_circle(pos, 12.0 * sc, Color("#FFD43B"))
+
