@@ -3,9 +3,11 @@ extends Node2D
 signal cutscene_finished
 
 const PixelSprites = preload("res://scripts/pixel_sprites.gd")
+const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
 var rina_x: float = 140.0
 var merchant_x: float = 640.0
+var ground_y_ref: float = 565.0
 var char_y: float = 531.0
 var cage_x: float = 920.0
 var cage_y: float = 521.0
@@ -13,6 +15,9 @@ var cage_y: float = 521.0
 var cat_node: Node2D
 var front_overlay: Node2D
 var fish_textures: Dictionary = {}
+var rina_frames: Array[Texture2D] = []
+var merchant_frames: Array[Texture2D] = []
+var use_sprite_sheets: bool = false
 
 var merchant_has_red: bool = false
 var merchant_has_blue: bool = true
@@ -20,24 +25,15 @@ var flying_fish: String = "none"
 var flying_fish_pos: Vector2 = Vector2.ZERO
 var swap_flash_t: float = 0.0
 
-# 0 = Donat pusing "Aduhh!"
-# 1 = Kak Rina lari & mengangkat Donat ke pelukannya
-# 2 = Pak Pedagang menarik Ikan Salmon keluar dari mulut Donat
-# 3 = Pak Pedagang memasukkan Ikan Asin ke mulut Donat
-# 4 = Kak Rina menggendong Donat ke kandang
-# 5 = Masuk kandang & kunci pintu
-# 6 = Selesai
 var stage: int = 0
 var stage_t: float = 0.0
 var hold_t: float = 0.0
 var anim_t: float = 0.0
 var lift_progress: float = 0.0
 var carrying: bool = false
-var rina_lifted_announced: bool = false
 var cage_locked: bool = false
 var merchant_facing_left: bool = true
 
-# Sistem balon dialog typewriter yang sinkron dengan suara karakter!
 var bubble_panel: Panel
 var bubble_lbl: Label
 var bubble_full_text: String = ""
@@ -49,6 +45,9 @@ func _ready() -> void:
     z_index = 12
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     fish_textures = PixelSprites.make_fish_textures()
+    rina_frames = SheetLoader.load_sheet("rina_sheet", 3, 2)
+    merchant_frames = SheetLoader.load_sheet("pedagang_sheet", 3, 2)
+    use_sprite_sheets = (rina_frames.size() >= 6 and merchant_frames.size() >= 6)
 
     front_overlay = Node2D.new()
     front_overlay.z_index = 15
@@ -57,6 +56,7 @@ func _ready() -> void:
     add_child(front_overlay)
 
 func start_sequence(start_x: float, target_cat: Node2D, ground_y: float) -> void:
+    ground_y_ref = ground_y
     char_y = ground_y - 34.0
     cat_node = target_cat
     cat_node.call("set_captured", true)
@@ -64,10 +64,10 @@ func start_sequence(start_x: float, target_cat: Node2D, ground_y: float) -> void
     cat_node.call("set_sulky", true)
     cat_node.z_index = 13
 
-    rina_x = minf(start_x, cat_node.position.x - 150.0)
-    merchant_x = cat_node.position.x + 230.0
+    rina_x = minf(start_x, cat_node.position.x - 165.0)
+    merchant_x = cat_node.position.x + 250.0
     merchant_facing_left = true
-    cage_x = clampf(cat_node.position.x + 370.0, 740.0, 1110.0)
+    cage_x = clampf(cat_node.position.x + 360.0, 740.0, 1080.0)
     cage_y = ground_y - 44.0
 
     stage = 0
@@ -79,7 +79,7 @@ func start_sequence(start_x: float, target_cat: Node2D, ground_y: float) -> void
 
 func _build_bubble() -> void:
     bubble_panel = Panel.new()
-    bubble_panel.size = Vector2(400, 48)
+    bubble_panel.size = Vector2(410, 48)
     bubble_panel.z_index = 18
     var sb := StyleBoxFlat.new()
     sb.bg_color = Color("#FFF8EE")
@@ -96,7 +96,7 @@ func _build_bubble() -> void:
     add_child(bubble_panel)
 
     bubble_lbl = Label.new()
-    bubble_lbl.size = Vector2(400, 48)
+    bubble_lbl.size = Vector2(410, 48)
     bubble_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     bubble_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     bubble_lbl.add_theme_font_size_override("font_size", 15)
@@ -136,37 +136,36 @@ func _process(delta: float) -> void:
     var focus_x := cat_node.position.x
     if stage == 2 or stage == 3:
         focus_x = merchant_x - 30.0
-    elif stage == 1 or stage == 4:
-        focus_x = rina_x + 20.0
+    elif stage == 1 or stage == 4 or stage == 5:
+        focus_x = rina_x + 25.0
     if bubble_panel != null:
-        bubble_panel.position = Vector2(clampf(focus_x - 200.0, 20.0, 860.0), char_y - 146.0)
+        bubble_panel.position = Vector2(clampf(focus_x - 205.0, 20.0, 850.0), ground_y_ref - 205.0)
 
     if stage == 0:
-        # Donat jatuh pusing sambil berkata "Aduhh! Pusingnya..."
-        cat_node.position.y = move_toward(cat_node.position.y, char_y + 6.0, 480.0 * delta)
-        rina_x = move_toward(rina_x, cat_node.position.x - 68.0, 110.0 * delta)
+        cat_node.position.y = move_toward(cat_node.position.y, ground_y_ref - 28.0, 480.0 * delta)
+        rina_x = move_toward(rina_x, cat_node.position.x - 75.0, 120.0 * delta)
         if _is_dialog_done():
             hold_t -= delta
             if hold_t <= 0.0:
                 stage = 1
                 hold_t = 0.40
                 lift_progress = 0.0
-                rina_lifted_announced = false
 
     elif stage == 1:
-        # Kak Rina berlari menempel lalu mengangkat Donat tinggi ke pelukannya!
         var grab_x := cat_node.position.x - 28.0
         if not carrying:
             rina_x = move_toward(rina_x, grab_x, 320.0 * delta)
             if absf(rina_x - grab_x) < 4.0:
                 carrying = true
+                if use_sprite_sheets:
+                    cat_node.visible = false
                 SoundManager.play_meow()
                 _say("Kak Rina: Sini diangkat Kak Rina ya!", "rina")
         else:
-            lift_progress = minf(1.0, lift_progress + delta * 2.2)
+            lift_progress = minf(1.0, lift_progress + delta * 2.0)
             _update_carried_cat()
-            var m_stop := rina_x + 114.0
-            merchant_x = move_toward(merchant_x, m_stop, 230.0 * delta)
+            var m_stop := rina_x + 145.0
+            merchant_x = move_toward(merchant_x, m_stop, 240.0 * delta)
             if lift_progress >= 1.0 and absf(merchant_x - m_stop) < 4.0 and _is_dialog_done():
                 hold_t -= delta
                 if hold_t <= 0.0:
@@ -175,18 +174,17 @@ func _process(delta: float) -> void:
                     hold_t = 0.35
                     cat_node.call("set_carried_fish", "none")
                     flying_fish = "red"
-                    flying_fish_pos = cat_node.call("get_mouth_position")
+                    flying_fish_pos = Vector2(rina_x + 38.0, ground_y_ref - 65.0)
                     SoundManager.play_tick()
                     _say("Pak Pedagang: Wah, Ikan Salmon mahal ini!", "merchant")
 
     elif stage == 2:
-        # Ikan Salmon (merah) ditarik keluar dari mulut Donat selaras dengan dialog Pak Pedagang
         _update_carried_cat()
         stage_t += delta
-        var t_pull := clampf(stage_t / 0.90, 0.0, 1.0)
-        var mouth_pos: Vector2 = cat_node.call("get_mouth_position")
-        var m_hand := Vector2(merchant_x - 24.0, char_y - 26.0)
-        flying_fish_pos = mouth_pos.lerp(m_hand, t_pull) + Vector2(0, -sin(t_pull * PI) * 26.0)
+        var t_pull := clampf(stage_t / 0.85, 0.0, 1.0)
+        var start_p := Vector2(rina_x + 38.0, ground_y_ref - 65.0)
+        var m_hand := Vector2(merchant_x - 28.0, ground_y_ref - 80.0)
+        flying_fish_pos = start_p.lerp(m_hand, t_pull) + Vector2(0, -sin(t_pull * PI) * 28.0)
         if t_pull >= 1.0 and _is_dialog_done():
             hold_t -= delta
             if hold_t <= 0.0:
@@ -202,13 +200,12 @@ func _process(delta: float) -> void:
                 _say("Pak Pedagang: Tukar Ikan Asin dulu ya!", "merchant")
 
     elif stage == 3:
-        # Ikan Asin (biru) dimasukkan ke mulut Donat selaras dengan dialog Pak Pedagang
         _update_carried_cat()
         stage_t += delta
-        var t_give := clampf(stage_t / 0.90, 0.0, 1.0)
-        var m_hand := Vector2(merchant_x - 24.0, char_y - 16.0)
-        var mouth_pos: Vector2 = cat_node.call("get_mouth_position")
-        flying_fish_pos = m_hand.lerp(mouth_pos, t_give) + Vector2(0, -sin(t_give * PI) * 24.0)
+        var t_give := clampf(stage_t / 0.85, 0.0, 1.0)
+        var m_hand := Vector2(merchant_x - 28.0, ground_y_ref - 64.0)
+        var end_p := Vector2(rina_x + 38.0, ground_y_ref - 62.0)
+        flying_fish_pos = m_hand.lerp(end_p, t_give) + Vector2(0, -sin(t_give * PI) * 24.0)
         if t_give >= 1.0 and flying_fish == "blue":
             flying_fish = "none"
             cat_node.call("set_carried_fish", "blue")
@@ -221,32 +218,32 @@ func _process(delta: float) -> void:
             hold_t -= delta
             if hold_t <= 0.0:
                 stage = 4
-                hold_t = 0.30
+                hold_t = 0.45
                 _say("Kak Rina: Yuk istirahat di kandang dulu!", "rina")
 
     elif stage == 4:
-        # Kak Rina menggendong Donat menuju kandang sambil berbicara
         _update_carried_cat()
         merchant_facing_left = false
-        merchant_x = move_toward(merchant_x, rina_x - 145.0, 190.0 * delta)
-        var stop_x := cage_x - 76.0
-        rina_x = move_toward(rina_x, stop_x, 215.0 * delta)
+        merchant_x = move_toward(merchant_x, rina_x - 165.0, 190.0 * delta)
+        var stop_x := cage_x - 68.0
+        rina_x = move_toward(rina_x, stop_x, 220.0 * delta)
         if absf(rina_x - stop_x) < 4.0 and _is_dialog_done():
             hold_t -= delta
             if hold_t <= 0.0:
                 stage = 5
-                hold_t = 0.70
+                hold_t = 0.85
                 carrying = false
                 cage_locked = true
-                cat_node.position = Vector2(cage_x - 6.0, cage_y + 10.0)
-                cat_node.z_index = 13
+                if not use_sprite_sheets:
+                    cat_node.position = Vector2(cage_x - 6.0, cage_y + 10.0)
+                    cat_node.z_index = 13
                 SoundManager.play_cage_lock()
                 SoundManager.play_meow()
                 _say("Donat: Meoww... iya deh, Kak Rina...", "donat")
 
     elif stage == 5:
-        # Donat di dalam kandang terkunci, Kak Rina mundur, tunggu dialog selesai!
-        rina_x = move_toward(rina_x, cage_x - 128.0, 95.0 * delta)
+        if not use_sprite_sheets:
+            rina_x = move_toward(rina_x, cage_x - 128.0, 95.0 * delta)
         if _is_dialog_done():
             hold_t -= delta
             if hold_t <= 0.0:
@@ -257,7 +254,7 @@ func _process(delta: float) -> void:
     front_overlay.queue_redraw()
 
 func _update_carried_cat() -> void:
-    if cat_node == null:
+    if cat_node == null or use_sprite_sheets:
         return
     var ground_cat_y := char_y + 6.0
     var hug_cat_y := char_y - 24.0
@@ -266,112 +263,76 @@ func _update_carried_cat() -> void:
     cat_node.position = Vector2(rina_x + 28.0, cur_y + bob)
 
 func _draw() -> void:
+    if use_sprite_sheets:
+        _draw_sprite_cutscene()
+    else:
+        _draw_procedural_cutscene()
+
+func _draw_sprite_cutscene() -> void:
+    # 1. Pak Pedagang Ikan (6 pose sprite sheet!)
+    var m_idx: int = 2
+    if stage == 0:
+        m_idx = 1
+    elif stage == 1:
+        m_idx = 2
+    elif stage == 2:
+        m_idx = 3 if merchant_has_red else 1
+    elif stage == 3:
+        m_idx = 4
+    else:
+        m_idx = 5
+
+    var m_bob := -absf(sin(anim_t * 0.9)) * 5.0 if (stage == 1 or stage == 4) else 0.0
+    _draw_sheet_char(self, merchant_frames[m_idx], Vector2(merchant_x, ground_y_ref + m_bob), 124.0, merchant_facing_left)
+
+    # 2. Kak Rina (6 pose sprite sheet: lari -> membungkuk angkat -> menggendong -> masukkan kandang -> lega!)
+    var r_idx: int = 1
+    var r_h: float = 128.0
+    var r_bob := 0.0
+    if stage == 0 or (stage == 1 and not carrying):
+        r_idx = 1
+        r_bob = -absf(sin(anim_t * 0.9)) * 6.0
+    elif stage == 1 and lift_progress < 0.55:
+        r_idx = 2
+        r_h = 118.0
+    elif stage == 1 or stage == 2 or stage == 3:
+        r_idx = 3
+        r_h = 128.0
+    elif stage == 4:
+        var dist_cage := absf(rina_x - (cage_x - 68.0))
+        if dist_cage > 16.0:
+            r_idx = 3
+            r_bob = -absf(sin(anim_t * 0.8)) * 5.0
+        else:
+            r_idx = 4
+            r_h = 126.0
+    else:
+        r_idx = 5
+        r_h = 132.0
+
+    _draw_sheet_char(self, rina_frames[r_idx], Vector2(rina_x + 20.0, ground_y_ref + r_bob), r_h, false)
+
+func _draw_sheet_char(canvas: Node2D, tex: Texture2D, bottom_pos: Vector2, target_h: float, flip_h: bool) -> void:
+    var aspect: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+    var dw: float = target_h * aspect
+    var sx: float = -1.0 if flip_h else 1.0
+    canvas.draw_set_transform(bottom_pos, 0.0, Vector2(sx, 1.0))
+    canvas.draw_texture_rect(tex, Rect2(Vector2(-dw * 0.5, -target_h + 4.0), Vector2(dw, target_h)), false)
+    canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_procedural_cutscene() -> void:
     var outline := Color("#200B38")
-    _draw_cage_back(outline)
-    _draw_merchant_side(Vector2(merchant_x, char_y), outline)
-    _draw_rina_back(Vector2(rina_x, char_y), outline)
+    var cx := cage_x
+    var cy := cage_y
+    draw_rect(Rect2(Vector2(cx - 58, cy - 44), Vector2(116, 88)), Color("#DCE7F5"), true)
+    draw_rect(Rect2(Vector2(cx - 58, cy - 44), Vector2(116, 88)), outline, false, 4.0)
 
 func _on_front_draw() -> void:
-    var outline := Color("#200B38")
-
-    if carrying:
-        var shoulder := Vector2(rina_x + 2.0, char_y - 14.0)
-        var elbow := Vector2(rina_x + 22.0, char_y - 2.0)
-        var hand := Vector2(rina_x + 42.0, char_y - 12.0)
-        front_overlay.draw_line(shoulder, elbow, outline, 13.0, true)
-        front_overlay.draw_line(elbow, hand, outline, 12.0, true)
-        front_overlay.draw_line(shoulder, elbow, Color("#74C0FC"), 8.0, true)
-        front_overlay.draw_line(elbow, hand, Color("#74C0FC"), 7.5, true)
-        front_overlay.draw_circle(hand, 6.5, outline)
-        front_overlay.draw_circle(hand, 4.8, Color("#FFD6B0"))
-
     if flying_fish != "none":
         var f_tex: Texture2D = fish_textures["red"] if flying_fish == "red" else fish_textures["blue"]
         front_overlay.draw_circle(flying_fish_pos, 30.0, Color(1.0, 0.94, 0.55, 0.38))
         front_overlay.draw_texture_rect(f_tex, Rect2(flying_fish_pos + Vector2(-34, -15), Vector2(68, 30)), false)
 
-    if swap_flash_t > 0.0 and cat_node != null:
-        var mp: Vector2 = cat_node.call("get_mouth_position")
+    if swap_flash_t > 0.0:
+        var mp := Vector2(rina_x + 38.0, ground_y_ref - 64.0)
         front_overlay.draw_circle(mp, 26.0 * (swap_flash_t / 0.4), Color(1.0, 0.96, 0.72, 0.65))
-
-    _draw_cage_front(outline)
-
-func _draw_cage_back(outline: Color) -> void:
-    var cx := cage_x
-    var cy := cage_y
-    var bar_col := Color("#5C6B8A")
-    draw_rect(Rect2(Vector2(cx - 58, cy - 44), Vector2(116, 88)), Color("#DCE7F5"), true)
-    draw_rect(Rect2(Vector2(cx - 44, cy + 20), Vector2(88, 18)), Color("#FFCCD5"), true)
-    draw_rect(Rect2(Vector2(cx - 62, cy - 50), Vector2(124, 12)), bar_col, true)
-    draw_rect(Rect2(Vector2(cx - 62, cy - 50), Vector2(124, 12)), outline, false, 3.0)
-    draw_rect(Rect2(Vector2(cx - 58, cy - 44), Vector2(116, 88)), outline, false, 4.0)
-
-func _draw_cage_front(outline: Color) -> void:
-    if not cage_locked:
-        return
-    var cx := cage_x
-    var cy := cage_y
-    var bar_col := Color("#5C6B8A")
-    for bx in range(int(cx - 44), int(cx + 48), 16):
-        front_overlay.draw_line(Vector2(bx, cy - 42), Vector2(bx, cy + 42), bar_col, 3.5)
-    front_overlay.draw_line(Vector2(cx - 56, cy), Vector2(cx + 56, cy), bar_col, 3.0)
-    front_overlay.draw_rect(Rect2(Vector2(cx - 9, cy - 4), Vector2(18, 16)), Color("#FAB005"), true)
-    front_overlay.draw_rect(Rect2(Vector2(cx - 9, cy - 4), Vector2(18, 16)), outline, false, 2.5)
-
-func _draw_merchant_side(pos: Vector2, outline: Color) -> void:
-    var moving := (stage == 1 or stage == 4)
-    var sw := sin(anim_t) * 12.0 if moving else 0.0
-    var dir := -1.0 if merchant_facing_left else 1.0
-
-    draw_line(pos + Vector2(-4, 12), pos + Vector2(-6 + sw, 34), outline, 11.0, true)
-    draw_line(pos + Vector2(6, 12), pos + Vector2(6 - sw, 34), outline, 11.0, true)
-    draw_rect(Rect2(pos + Vector2(-15, -24), Vector2(30, 40)), Color("#2B59C3"), true)
-    draw_rect(Rect2(pos + Vector2(-12, -16), Vector2(24, 30)), Color("#FFF8EE"), true)
-    draw_rect(Rect2(pos + Vector2(-15, -24), Vector2(30, 40)), outline, false, 3.0)
-
-    var head := pos + Vector2(2.0 * dir, -42)
-    draw_circle(head, 16.5, outline)
-    draw_circle(head, 14.0, Color("#F2C094"))
-    draw_rect(Rect2(head + Vector2(-15, -12), Vector2(30, 7)), Color("#FFFFFF"), true)
-    draw_rect(Rect2(head + Vector2(-15, -12), Vector2(30, 7)), outline, false, 2.0)
-    draw_circle(head + Vector2(7.0 * dir, -2), 2.5, outline)
-
-    var hand := pos + Vector2(24.0 * dir, -14)
-    draw_line(pos + Vector2(6.0 * dir, -12), hand, outline, 10.0, true)
-    draw_line(pos + Vector2(6.0 * dir, -12), hand, Color("#2B59C3"), 6.0, true)
-    draw_circle(hand, 5.0, Color("#F2C094"))
-
-    if merchant_has_red:
-        draw_texture_rect(fish_textures["red"], Rect2(hand + Vector2(-30, -24), Vector2(60, 26)), false)
-    elif merchant_has_blue:
-        draw_texture_rect(fish_textures["blue"], Rect2(hand + Vector2(-28, -16), Vector2(54, 22)), false)
-
-func _draw_rina_back(pos: Vector2, outline: Color) -> void:
-    var moving := (stage == 0 or (stage == 1 and not carrying) or stage == 4 or stage == 5)
-    var sw := sin(anim_t) * 12.0 if moving else 0.0
-    draw_line(pos + Vector2(-4, 12), pos + Vector2(-6 + sw, 34), outline, 11.0, true)
-    draw_line(pos + Vector2(6, 12), pos + Vector2(6 - sw, 34), outline, 11.0, true)
-
-    if carrying:
-        var b_hand := pos + Vector2(36, -24)
-        draw_line(pos + Vector2(8, -16), b_hand, outline, 11.0, true)
-        draw_line(pos + Vector2(8, -16), b_hand, Color("#4DABF7"), 7.0, true)
-        draw_circle(b_hand, 5.5, Color("#FFD6B0"))
-
-    draw_rect(Rect2(pos + Vector2(-14, -22), Vector2(28, 38)), Color("#74C0FC"), true)
-    draw_rect(Rect2(pos + Vector2(-14, -22), Vector2(28, 38)), outline, false, 3.0)
-
-    var head := pos + Vector2(2, -42)
-    draw_circle(head + Vector2(-16, -4), 8.5, outline)
-    draw_circle(head + Vector2(-16, -4), 6.5, Color("#4A2C2A"))
-    draw_circle(head + Vector2(-11, -8), 4.5, Color("#FF8FAB"))
-    draw_circle(head, 16.5, outline)
-    draw_circle(head, 14.0, Color("#FFD6B0"))
-    draw_arc(head, 14.5, PI * 0.75, PI * 2.05, 14, Color("#4A2C2A"), 7.5)
-    draw_circle(head + Vector2(7, -2), 2.5, outline)
-    draw_circle(head + Vector2(5, 4), 3.0, Color(1.0, 0.56, 0.72, 0.65))
-
-    if not carrying:
-        var arm_end := pos + Vector2(18, -2)
-        draw_line(pos + Vector2(4, -14), arm_end, outline, 10.0, true)
-        draw_line(pos + Vector2(4, -14), arm_end, Color("#74C0FC"), 6.5, true)

@@ -6,6 +6,7 @@ const RunnerControlsScript = preload("res://scripts/runner_controls.gd")
 const SideCutsceneScript = preload("res://scripts/side_capture_cutscene.gd")
 const UiFlowScript = preload("res://scripts/ui_flow.gd")
 const PixelSprites = preload("res://scripts/pixel_sprites.gd")
+const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
 const GROUND_Y := 565.0
 const CAT_CHASE_X := 355.0
@@ -18,6 +19,9 @@ var ui_flow: CanvasLayer
 var hud_layer: CanvasLayer
 var hud_art: Node2D
 var fish_tex: Dictionary = {}
+var rina_frames: Array[Texture2D] = []
+var merchant_frames: Array[Texture2D] = []
+var warga_frames: Array[Texture2D] = []
 
 var game_started: bool = false
 var game_over: bool = false
@@ -82,6 +86,9 @@ var result_btn_next: Button
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     fish_tex = PixelSprites.make_fish_textures()
+    rina_frames = SheetLoader.load_sheet("rina_sheet", 3, 2)
+    merchant_frames = SheetLoader.load_sheet("pedagang_sheet", 3, 2)
+    warga_frames = SheetLoader.load_sheet("warga_sheet", 3, 2)
 
     SoundManager.set_panic_mode(false)
     SoundManager.play_bgm("cute")
@@ -811,11 +818,22 @@ func _draw_rice_sacks(bottom_center: Vector2, outline: Color) -> void:
         draw_line(c + off + Vector2(-10, -14), c + off + Vector2(10, -14), Color("#CA6702"), 3.0, true)
 
 func _draw_chaser_crowd(outline: Color) -> void:
-    var run_bob := absf(sin(anim_t * 14.0)) * 9.0
-    var base_x := 118.0 + chaser_offset
+    var run_bob := absf(sin(anim_t * 14.0)) * 8.0
+    var base_x := 124.0 + chaser_offset
+    if warga_frames.size() >= 6 and rina_frames.size() >= 6 and merchant_frames.size() >= 6:
+        var w_tex: Texture2D = warga_frames[3] if (int(anim_t * 7.0) % 2 == 0) else warga_frames[4]
+        _draw_sprite_grounded(w_tex, Vector2(base_x - 88.0, GROUND_Y - run_bob), 112.0)
+        _draw_sprite_grounded(rina_frames[1], Vector2(base_x - 16.0, GROUND_Y - absf(cos(anim_t * 14.0)) * 8.0), 116.0)
+        _draw_sprite_grounded(merchant_frames[2], Vector2(base_x + 64.0, GROUND_Y - run_bob), 118.0)
+        return
     _draw_runner_person(Vector2(base_x - 74.0, GROUND_Y - 34.0 - run_bob), Color("#52B788"), Color("#2B2D42"), false, outline, false, false)
     _draw_runner_person(Vector2(base_x - 22.0, GROUND_Y - 34.0 - absf(cos(anim_t * 14.0)) * 9.0), Color("#74C0FC"), Color("#4A2C2A"), false, outline, true, false)
     _draw_runner_person(Vector2(base_x + 36.0, GROUND_Y - 34.0 - run_bob), Color("#2B59C3"), Color("#4A2C2A"), true, outline, false, true)
+
+func _draw_sprite_grounded(tex: Texture2D, bottom_center: Vector2, target_h: float) -> void:
+    var aspect: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+    var dw: float = target_h * aspect
+    draw_texture_rect(tex, Rect2(Vector2(bottom_center.x - dw * 0.5, bottom_center.y - target_h + 4.0), Vector2(dw, target_h)), false)
 
 func _draw_runner_person(pos: Vector2, shirt: Color, hair: Color, has_net: bool, outline: Color, is_rina: bool, is_merchant: bool) -> void:
     var sw := sin(anim_t * 16.0) * 14.0
@@ -882,3 +900,4 @@ func _draw_collectible_icon(canvas: Node2D, pos: Vector2, kind: String, sc: floa
         canvas.draw_circle(Vector2(4, -2), 2.0, Color("#B07D56"))
         canvas.draw_circle(Vector2(0, 4), 2.0, Color("#B07D56"))
         canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+

@@ -1,6 +1,7 @@
 extends Node2D
 
 const PixelSprites = preload("res://scripts/pixel_sprites.gd")
+const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
 var vel_y: float = 0.0
 var is_grounded: bool = true
@@ -24,6 +25,7 @@ var dizzy_phase: float = 0.0
 var visual_scale := Vector2.ONE
 var dust_particles: CPUParticles2D
 
+var sheet_frames: Array[Texture2D] = []
 var cat_textures: Dictionary = {}
 var fish_textures: Dictionary = {}
 var cached_skin_idx: int = -1
@@ -35,6 +37,7 @@ const DOUBLE_JUMP_FORCE := -615.0
 func _ready() -> void:
     z_index = 6
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sheet_frames = SheetLoader.load_sheet("donat_sheet", 3, 2)
     fish_textures = PixelSprites.make_fish_textures()
     _refresh_skin_if_needed()
 
@@ -76,7 +79,7 @@ func set_captured(state: bool) -> void:
 func set_dizzy(state: bool) -> void:
     is_dizzy = state
     if state:
-        visual_scale = Vector2(1.26, 0.78)
+        visual_scale = Vector2(1.24, 0.80)
     queue_redraw()
 
 func set_sulky(state: bool) -> void:
@@ -92,7 +95,6 @@ func spawn_dust() -> void:
 func try_jump() -> void:
     if is_captured or jumps_left <= 0:
         return
-    # Jika sedang tepat di bawah kolong mobil/plang, tahan lompat agar kepala tidak terbentur!
     if is_rolling and under_ceiling:
         return
     is_rolling = false
@@ -162,65 +164,90 @@ func _process(delta: float) -> void:
     else:
         run_phase += delta * 3.5
 
-    var target_scale := Vector2(1.22, 0.78) if is_crouching_pounce else Vector2.ONE
+    var target_scale := Vector2(1.20, 0.80) if is_crouching_pounce else Vector2.ONE
     visual_scale = visual_scale.lerp(target_scale, 12.0 * delta)
     queue_redraw()
 
 func _draw() -> void:
-    if is_grounded and not is_captured and not is_steal_leaping:
-        draw_rect(Rect2(Vector2(-26, 26), Vector2(52, 8)), Color(0, 0, 0, 0.28), true)
+    if sheet_frames.size() >= 6:
+        _draw_from_sheet()
+    else:
+        _draw_fallback()
 
-    var tex: Texture2D = cat_textures["idle"]
+func _draw_from_sheet() -> void:
+    var pal: Dictionary = GameState.get_cat_palette()
+    var tint: Color = pal.get("tint", Color.WHITE)
+
+    var frame_idx: int = 0
     var rot: float = 0.0
     var bob_y: float = 0.0
+    var target_h: float = 78.0
 
     if is_captured:
         if is_dizzy:
-            tex = cat_textures["sulky"]
-            rot = sin(dizzy_phase * 1.4) * 0.14
-            bob_y = sin(dizzy_phase) * 2.0
+            frame_idx = 4
+            target_h = 90.0
+            rot = sin(dizzy_phase * 1.2) * 0.08
         elif is_sulky:
-            tex = cat_textures["sulky"]
-            bob_y = sin(run_phase) * 2.0
+            frame_idx = 5
+            target_h = 80.0
         else:
-            tex = cat_textures["jump"] if (int(run_phase) % 2 == 0) else cat_textures["run1"]
-            bob_y = sin(run_phase) * 2.0
+            frame_idx = 0
     elif is_steal_leaping:
-        tex = cat_textures["jump"]
-        rot = -0.18 if carried_fish == "none" else 0.14
+        frame_idx = 2
+        target_h = 86.0
+        rot = -0.10 if carried_fish == "none" else 0.08
+    elif is_rolling:
+        frame_idx = 3
+        target_h = 62.0
+        rot = run_phase * 0.85
+        bob_y = 6.0
+    elif not is_grounded:
+        frame_idx = 2 if carried_fish == "none" else 1
+        target_h = 82.0
+        rot = clampf(vel_y * 0.00028, -0.22, 0.24)
+    elif is_running_anim:
+        frame_idx = 1 if carried_fish == "red" else 0
+        target_h = 78.0
+        bob_y = -absf(sin(run_phase * 0.9)) * 7.0
+        rot = sin(run_phase * 0.9) * 0.07
+    elif is_crouching_pounce:
+        frame_idx = 0
+        bob_y = 6.0
+
+    var tex: Texture2D = sheet_frames[frame_idx]
+    var aspect: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+    var draw_h: float = target_h
+    var draw_w: float = draw_h * aspect
+
+    draw_set_transform(Vector2(0, bob_y), rot, visual_scale)
+    var rect := Rect2(Vector2(-draw_w * 0.5, 30.0 - draw_h), Vector2(draw_w, draw_h))
+    if is_rolling:
+        rect = Rect2(Vector2(-draw_w * 0.5, -draw_h * 0.5), Vector2(draw_w, draw_h))
+    draw_texture_rect(tex, rect, false, tint)
+    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_fallback() -> void:
+    if is_grounded and not is_captured and not is_steal_leaping:
+        draw_rect(Rect2(Vector2(-26, 26), Vector2(52, 8)), Color(0, 0, 0, 0.28), true)
+    var tex: Texture2D = cat_textures["idle"]
+    var rot: float = 0.0
+    var bob_y: float = 0.0
+    if is_captured:
+        tex = cat_textures["sulky"]
     elif is_rolling:
         tex = cat_textures["roll1"] if (int(run_phase * 1.5) % 2 == 0) else cat_textures["roll2"]
         rot = run_phase * 0.8
         bob_y = 6.0
-    elif not is_grounded:
+    elif not is_grounded or is_steal_leaping:
         tex = cat_textures["jump"]
-        rot = clampf(vel_y * 0.00028, -0.18, 0.22)
     elif is_running_anim:
         tex = cat_textures["run1"] if (int(run_phase) % 2 == 0) else cat_textures["run2"]
         bob_y = -absf(sin(run_phase * 0.8)) * 3.5
-    elif is_crouching_pounce:
-        bob_y = 6.0
 
     draw_set_transform(Vector2(0, bob_y), rot, visual_scale)
-
-    var draw_rect_cat := Rect2(Vector2(-38, -31), Vector2(77, 61))
-    draw_texture_rect(tex, draw_rect_cat, false)
-
+    draw_texture_rect(tex, Rect2(Vector2(-38, -31), Vector2(77, 61)), false)
     if carried_fish != "none" and not is_rolling:
         var f_tex: Texture2D = fish_textures["red"] if carried_fish == "red" else fish_textures["blue"]
-        var f_rect := Rect2(Vector2(18, -10), Vector2(58, 25))
-        draw_texture_rect(f_tex, f_rect, false)
-
+        draw_texture_rect(f_tex, Rect2(Vector2(18, -10), Vector2(58, 25)), false)
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-    if is_dizzy:
-        var center := Vector2(2, -40)
-        draw_set_transform(center, 0.0, Vector2(1.4, 0.42))
-        draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 20, Color(1.0, 0.94, 0.55, 0.55), 2.5)
-        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-        for i in range(3):
-            var ang := dizzy_phase + float(i) * (TAU / 3.0)
-            var sp := center + Vector2(cos(ang) * 26.0, sin(ang) * 9.0)
-            draw_circle(sp, 6.0, Color("#200B38"))
-            draw_circle(sp, 4.2, Color("#FFE066"))
-            draw_circle(sp + Vector2(-1, -1), 1.6, Color.WHITE)

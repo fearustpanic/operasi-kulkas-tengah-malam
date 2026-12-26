@@ -3,6 +3,7 @@ extends CanvasLayer
 signal mission_ready
 
 const PixelSprites = preload("res://scripts/pixel_sprites.gd")
+const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
 enum State { LOADING, TITLE, SETTINGS, STORY, HIDDEN }
 
@@ -20,6 +21,7 @@ var current_mood: String = "hungry"
 var art_node: Node2D
 var stars: Array[Vector3] = []
 var cat_tex: Dictionary = {}
+var donat_sheet: Array[Texture2D] = []
 var fish_tex: Dictionary = {}
 var cached_skin: int = -1
 
@@ -42,6 +44,7 @@ func _ready() -> void:
     layer = 25
     process_mode = Node.PROCESS_MODE_ALWAYS
     fish_tex = PixelSprites.make_fish_textures()
+    donat_sheet = SheetLoader.load_sheet("donat_sheet", 3, 2)
     _refresh_cat_tex()
 
     for i in range(36):
@@ -380,9 +383,16 @@ func _on_art_draw() -> void:
         var center := Vector2(640, 265)
         art_node.draw_circle(center, 82.0, Color("#0A8BBF"))
         art_node.draw_arc(center, 82.0, 0.0, TAU, 40, Color("#200B38"), 4.0)
-        var tex: Texture2D = cat_tex["run1"] if (int(anim_t * 5.0) % 2 == 0) else cat_tex["idle"]
         var bob := sin(anim_t * 5.0) * 4.0
-        art_node.draw_texture_rect(tex, Rect2(center + Vector2(-60, -52 + bob), Vector2(120, 96)), false)
+        if donat_sheet.size() >= 6:
+            var pal: Dictionary = GameState.get_cat_palette()
+            var d_tex: Texture2D = donat_sheet[0]
+            var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
+            var dw: float = 104.0 * asp
+            art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -52.0 + bob), Vector2(dw, 104.0)), false, pal.get("tint", Color.WHITE))
+        else:
+            var tex: Texture2D = cat_tex["run1"] if (int(anim_t * 5.0) % 2 == 0) else cat_tex["idle"]
+            art_node.draw_texture_rect(tex, Rect2(center + Vector2(-60, -52 + bob), Vector2(120, 96)), false)
     elif state == State.STORY:
         _draw_sky_bg(0.84)
         _draw_story_portrait()
@@ -395,8 +405,14 @@ func _draw_sky_bg(alpha: float) -> void:
 
 func _draw_loading_scene() -> void:
     var bounce := absf(sin(anim_t * 7.0)) * 20.0
-    var tex: Texture2D = cat_tex["run1"] if (int(anim_t * 8.0) % 2 == 0) else cat_tex["run2"]
-    art_node.draw_texture_rect(tex, Rect2(Vector2(500, 300 - bounce), Vector2(144, 114)), false)
+    if donat_sheet.size() >= 6:
+        var pal: Dictionary = GameState.get_cat_palette()
+        var d_tex: Texture2D = donat_sheet[1]
+        var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
+        art_node.draw_texture_rect(d_tex, Rect2(Vector2(490, 290 - bounce), Vector2(130.0 * asp, 130.0)), false, pal.get("tint", Color.WHITE))
+    else:
+        var tex: Texture2D = cat_tex["run1"] if (int(anim_t * 8.0) % 2 == 0) else cat_tex["run2"]
+        art_node.draw_texture_rect(tex, Rect2(Vector2(500, 300 - bounce), Vector2(144, 114)), false)
 
     var sway := sin(anim_t * 4.5) * 16.0
     var fish_pos := Vector2(730.0 + sway, 325.0 + cos(anim_t * 4.5) * 8.0)
@@ -409,8 +425,15 @@ func _draw_loading_scene() -> void:
 
 func _draw_title_mascot() -> void:
     var bob := sin(anim_t * 4.0) * 6.0
-    var tex: Texture2D = cat_tex["idle"]
-    art_node.draw_texture_rect(tex, Rect2(Vector2(552, 300 + bob), Vector2(176, 140)), false)
+    if donat_sheet.size() >= 6:
+        var pal: Dictionary = GameState.get_cat_palette()
+        var d_tex: Texture2D = donat_sheet[0]
+        var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
+        var dw: float = 152.0 * asp
+        art_node.draw_texture_rect(d_tex, Rect2(Vector2(640.0 - dw * 0.5, 290.0 + bob), Vector2(dw, 152.0)), false, pal.get("tint", Color.WHITE))
+    else:
+        var tex: Texture2D = cat_tex["idle"]
+        art_node.draw_texture_rect(tex, Rect2(Vector2(552, 300 + bob), Vector2(176, 140)), false)
     art_node.draw_texture_rect(fish_tex["red"], Rect2(Vector2(775, 330 + sin(anim_t * 4.2) * 8.0), Vector2(112, 48)), false)
     art_node.draw_texture_rect(fish_tex["blue"], Rect2(Vector2(395, 340 + cos(anim_t * 3.8) * 8.0), Vector2(106, 40)), false)
 
@@ -425,4 +448,13 @@ func _draw_story_portrait() -> void:
         tex = cat_tex["run1"] if (int(anim_t * 10.0) % 2 == 0) else cat_tex["idle"]
     elif current_mood == "hungry":
         tex = cat_tex["sulky"]
-    art_node.draw_texture_rect(tex, Rect2(center + Vector2(-72, -58 + talk_bob), Vector2(144, 114)), false)
+    if donat_sheet.size() >= 6:
+        var pal: Dictionary = GameState.get_cat_palette()
+        var s_idx: int = 5 if current_mood == "hungry" else (2 if current_mood == "happy" else 0)
+        var d_tex: Texture2D = donat_sheet[s_idx]
+        var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
+        var dw: float = 126.0 * asp
+        art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -62.0 + talk_bob), Vector2(dw, 126.0)), false, pal.get("tint", Color.WHITE))
+    else:
+        art_node.draw_texture_rect(tex, Rect2(center + Vector2(-72, -58 + talk_bob), Vector2(144, 114)), false)
+
