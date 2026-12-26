@@ -17,17 +17,16 @@ var sfx_alarm: AudioStreamWAV
 var sfx_creak: AudioStreamWAV
 var sfx_meow: AudioStreamWAV
 var sfx_cage_lock: AudioStreamWAV
-var sfx_voice_blip: AudioStreamWAV
 var sfx_jump: AudioStreamWAV
 var sfx_coin: AudioStreamWAV
 var sfx_hurt: AudioStreamWAV
 
-var tts_voice_id: String = ""
-var tts_available: bool = false
+# Suara dialog kartun lucu (non-robotik!)
+var voice_donat: AudioStreamWAV
+var voice_rina: AudioStreamWAV
+var voice_merchant: AudioStreamWAV
 
 func _ready() -> void:
-    _init_tts()
-
     sfx_hide = _gen_sweep(420.0, 150.0, 0.22, 0.35, 22050)
     sfx_unhide = _gen_sweep(190.0, 520.0, 0.18, 0.35, 22050)
     sfx_squeak = _gen_squeak()
@@ -40,10 +39,13 @@ func _ready() -> void:
     sfx_creak = _gen_sweep(260.0, 115.0, 0.34, 0.36, 22050)
     sfx_meow = _gen_meow()
     sfx_cage_lock = _gen_cage_lock()
-    sfx_voice_blip = _gen_sweep(620.0, 780.0, 0.04, 0.12, 22050)
     sfx_jump = _gen_sweep(260.0, 680.0, 0.15, 0.30, 22050)
     sfx_coin = _gen_sweep(780.0, 1320.0, 0.10, 0.24, 22050)
     sfx_hurt = _gen_sweep(240.0, 90.0, 0.26, 0.38, 22050)
+
+    voice_donat = _gen_cartoon_syllable(590.0, 760.0, 0.075, 0.24)
+    voice_rina = _gen_cartoon_syllable(440.0, 520.0, 0.080, 0.22)
+    voice_merchant = _gen_cartoon_syllable(230.0, 290.0, 0.085, 0.26)
 
     bgm_cute = _gen_cute_story_bgm()
     bgm_stealth = _gen_cute_stealth_bgm()
@@ -54,28 +56,31 @@ func _ready() -> void:
     add_child(bgm_player)
     play_bgm("cute")
 
-func _init_tts() -> void:
-    if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-        tts_available = false
-        return
-    var id_voices: PackedStringArray = DisplayServer.tts_get_voices_for_language("id")
-    if id_voices.size() > 0:
-        tts_voice_id = id_voices[0]
-        tts_available = true
-        return
-    var all_voices: Array[Dictionary] = DisplayServer.tts_get_voices()
-    if all_voices.size() > 0:
-        tts_voice_id = str(all_voices[0].get("id", ""))
-        tts_available = tts_voice_id != ""
+func play_char_voice(speaker: String) -> void:
+    var p := AudioStreamPlayer.new()
+    p.process_mode = Node.PROCESS_MODE_ALWAYS
+    if speaker == "rina":
+        p.stream = voice_rina
+        p.pitch_scale = randf_range(0.96, 1.12)
+        p.volume_db = -5.0
+    elif speaker == "merchant":
+        p.stream = voice_merchant
+        p.pitch_scale = randf_range(0.90, 1.08)
+        p.volume_db = -4.0
+    else:
+        p.stream = voice_donat
+        p.pitch_scale = randf_range(0.95, 1.18)
+        p.volume_db = -5.0
+    add_child(p)
+    p.finished.connect(p.queue_free)
+    p.play()
 
-func speak_dialog(text: String, pitch: float = 1.15, rate: float = 1.02) -> void:
-    stop_dialog()
-    if tts_available and tts_voice_id != "":
-        DisplayServer.tts_speak(text, tts_voice_id, 95, pitch, rate, 0, true)
+func speak_dialog(_text: String, _pitch: float = 1.0, _rate: float = 1.0) -> void:
+    # Dinonaktifkan agar tidak lagi memakai suara robot TTS sistem
+    pass
 
 func stop_dialog() -> void:
-    if tts_available:
-        DisplayServer.tts_stop()
+    pass
 
 func play_bgm(track: String) -> void:
     if current_bgm_name == track and bgm_player.playing:
@@ -91,7 +96,7 @@ func play_bgm(track: String) -> void:
     bgm_player.play()
 
 func set_panic_mode(enabled: bool) -> void:
-    bgm_player.pitch_scale = 1.24 if enabled else 1.0
+    bgm_player.pitch_scale = 1.16 if enabled else 1.0
 
 func play_disguise(hiding: bool) -> void:
     _play_one_shot(sfx_hide if hiding else sfx_unhide, -2.0)
@@ -136,7 +141,7 @@ func play_hurt() -> void:
     _play_one_shot(sfx_hurt, 0.0)
 
 func play_voice_blip() -> void:
-    _play_one_shot(sfx_voice_blip, -10.0)
+    play_char_voice("donat")
 
 func _play_one_shot(stream: AudioStreamWAV, vol_db: float) -> void:
     var p := AudioStreamPlayer.new()
@@ -164,6 +169,21 @@ func _make_wav(samples: PackedFloat32Array, rate: int, loop: bool = false) -> Au
         wav.loop_end = samples.size()
     return wav
 
+func _gen_cartoon_syllable(f_start: float, f_peak: float, dur: float, amp: float) -> AudioStreamWAV:
+    # Gelombang vokal lembut bergaya kartun/Animal Crossing
+    var rate := 22050
+    var n := int(dur * rate)
+    var buf := PackedFloat32Array()
+    buf.resize(n)
+    var phase := 0.0
+    for i in range(n):
+        var t := float(i) / float(n)
+        var freq := lerpf(f_start, f_peak, sin(t * PI))
+        phase += TAU * freq / float(rate)
+        var env := sin(t * PI) * minf(1.0, t * 14.0)
+        buf[i] = (sin(phase) * 0.72 + sin(phase * 2.0) * 0.22 + sin(phase * 3.0) * 0.06) * env * amp
+    return _make_wav(buf, rate)
+
 func _gen_sweep(f_start: float, f_end: float, dur: float, amp: float, rate: int) -> AudioStreamWAV:
     var n := int(dur * rate)
     var buf := PackedFloat32Array()
@@ -179,17 +199,17 @@ func _gen_sweep(f_start: float, f_end: float, dur: float, amp: float, rate: int)
 
 func _gen_meow() -> AudioStreamWAV:
     var rate := 22050
-    var dur := 0.42
+    var dur := 0.40
     var n := int(dur * rate)
     var buf := PackedFloat32Array()
     buf.resize(n)
     var phase := 0.0
     for i in range(n):
         var t := float(i) / float(n)
-        var freq := 560.0 + sin(t * PI) * 340.0 - t * 140.0
+        var freq := 560.0 + sin(t * PI) * 320.0 - t * 140.0
         phase += TAU * freq / float(rate)
         var env := sin(t * PI) * minf(1.0, t * 18.0)
-        buf[i] = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.25 + sin(phase * 3.0) * 0.1) * env * 0.38
+        buf[i] = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.25 + sin(phase * 3.0) * 0.1) * env * 0.36
     return _make_wav(buf, rate)
 
 func _gen_cage_lock() -> AudioStreamWAV:
@@ -241,7 +261,7 @@ func _gen_spotted() -> AudioStreamWAV:
 
 func _gen_alarm() -> AudioStreamWAV:
     var rate := 22050
-    var dur := 0.65
+    var dur := 0.55
     var n := int(dur * rate)
     var buf := PackedFloat32Array()
     buf.resize(n)
@@ -249,9 +269,9 @@ func _gen_alarm() -> AudioStreamWAV:
     for i in range(n):
         var t := float(i) / float(n)
         var beep_on := (int(t * 6.0) % 2) == 0
-        var freq := 980.0 if beep_on else 0.0
+        var freq := 880.0 if beep_on else 0.0
         phase += TAU * freq / float(rate)
-        buf[i] = (sin(phase) * 0.3) if beep_on else 0.0
+        buf[i] = (sin(phase) * 0.26) if beep_on else 0.0
     return _make_wav(buf, rate)
 
 func _gen_victory() -> AudioStreamWAV:

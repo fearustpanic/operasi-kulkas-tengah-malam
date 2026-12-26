@@ -13,6 +13,8 @@ var load_progress: float = 0.0
 var story_lines: Array = []
 var story_idx: int = 0
 var char_progress: float = 0.0
+var last_voiced_idx: int = -1
+var is_speaking_now: bool = false
 var current_mood: String = "hungry"
 
 var art_node: Node2D
@@ -110,7 +112,7 @@ func _build_title_ui() -> void:
     title_container.add_child(title_lbl)
 
     var sub_lbl := Label.new()
-    sub_lbl.text = "~ Misi Curi Salmon Merah di Pasar Kota ~"
+    sub_lbl.text = "~ Misi Curi Ikan Salmon di Pasar Kota ~"
     sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     sub_lbl.position = Vector2(340, 220)
     sub_lbl.size = Vector2(600, 36)
@@ -311,20 +313,22 @@ func _start_level_story() -> void:
 
 func _load_story_line() -> void:
     var entry: Dictionary = story_lines[story_idx]
-    var full_line: String = str(entry["text"])
     story_speaker_lbl.text = str(entry["speaker"])
     current_mood = str(entry["mood"])
     story_text_lbl.text = ""
     char_progress = 0.0
+    last_voiced_idx = -1
+    is_speaking_now = true
     story_next_btn.text = "MULAI MISI!" if story_idx == story_lines.size() - 1 else "LANJUT >>"
     SoundManager.play_bgm("cute")
-    SoundManager.speak_dialog(full_line, 1.18, 1.02)
+    SoundManager.play_meow()
 
 func _on_story_next() -> void:
     var full_text: String = str(story_lines[story_idx]["text"])
     if int(char_progress) < full_text.length():
         char_progress = float(full_text.length())
         story_text_lbl.text = full_text
+        is_speaking_now = false
         return
 
     SoundManager.play_tick()
@@ -333,7 +337,6 @@ func _on_story_next() -> void:
         _load_story_line()
     else:
         _enter_state(State.HIDDEN)
-        SoundManager.stop_dialog()
         SoundManager.play_bgm("stealth")
         emit_signal("mission_ready")
 
@@ -352,8 +355,18 @@ func _process(delta: float) -> void:
     elif state == State.STORY:
         var full_text: String = str(story_lines[story_idx]["text"])
         if int(char_progress) < full_text.length():
-            char_progress = minf(float(full_text.length()), char_progress + delta * 44.0)
-            story_text_lbl.text = full_text.substr(0, int(char_progress))
+            is_speaking_now = true
+            char_progress = minf(float(full_text.length()), char_progress + delta * 28.0)
+            var cur_len: int = int(char_progress)
+            story_text_lbl.text = full_text.substr(0, cur_len)
+            # Bunyikan suara kucing cute tiap 3 huruf yang bukan spasi (selaras dengan animasi bicara!)
+            if cur_len > 0 and cur_len - last_voiced_idx >= 3:
+                var ch: String = full_text.substr(cur_len - 1, 1)
+                if ch != " " and ch != "." and ch != ",":
+                    SoundManager.play_char_voice("donat")
+                    last_voiced_idx = cur_len
+        else:
+            is_speaking_now = false
         art_node.queue_redraw()
 
 func _on_art_draw() -> void:
@@ -385,7 +398,6 @@ func _draw_loading_scene() -> void:
     var tex: Texture2D = cat_tex["run1"] if (int(anim_t * 8.0) % 2 == 0) else cat_tex["run2"]
     art_node.draw_texture_rect(tex, Rect2(Vector2(500, 300 - bounce), Vector2(144, 114)), false)
 
-    # Ikan Salmon Merah Mahal bergoyang di depan Donat!
     var sway := sin(anim_t * 4.5) * 16.0
     var fish_pos := Vector2(730.0 + sway, 325.0 + cos(anim_t * 4.5) * 8.0)
     art_node.draw_line(Vector2(730.0, 175.0), fish_pos, Color("#FFF8EE"), 3.0)
@@ -399,7 +411,6 @@ func _draw_title_mascot() -> void:
     var bob := sin(anim_t * 4.0) * 6.0
     var tex: Texture2D = cat_tex["idle"]
     art_node.draw_texture_rect(tex, Rect2(Vector2(552, 300 + bob), Vector2(176, 140)), false)
-    # Tampilkan Ikan Merah (mahal) di kanan & Ikan Biru (murah) di kiri
     art_node.draw_texture_rect(fish_tex["red"], Rect2(Vector2(775, 330 + sin(anim_t * 4.2) * 8.0), Vector2(112, 48)), false)
     art_node.draw_texture_rect(fish_tex["blue"], Rect2(Vector2(395, 340 + cos(anim_t * 3.8) * 8.0), Vector2(106, 40)), false)
 
@@ -407,6 +418,11 @@ func _draw_story_portrait() -> void:
     var center := Vector2(640, 295)
     art_node.draw_circle(center, 108.0, Color("#200B38"))
     art_node.draw_circle(center, 100.0, Color("#0A8BBF"))
-    var bob := sin(anim_t * 4.5) * 5.0
-    var tex: Texture2D = cat_tex["idle"] if current_mood != "hungry" else cat_tex["sulky"]
-    art_node.draw_texture_rect(tex, Rect2(center + Vector2(-72, -60 + bob), Vector2(144, 114)), false)
+    # Potret Donat memantul ceria SAAT sedang berbicara, lalu diam tenang saat selesai!
+    var talk_bob := -absf(sin(anim_t * 14.0)) * 9.0 if is_speaking_now else sin(anim_t * 3.0) * 2.5
+    var tex: Texture2D = cat_tex["idle"]
+    if is_speaking_now:
+        tex = cat_tex["run1"] if (int(anim_t * 10.0) % 2 == 0) else cat_tex["idle"]
+    elif current_mood == "hungry":
+        tex = cat_tex["sulky"]
+    art_node.draw_texture_rect(tex, Rect2(center + Vector2(-72, -58 + talk_bob), Vector2(144, 114)), false)
