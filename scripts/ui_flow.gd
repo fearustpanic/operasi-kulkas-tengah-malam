@@ -22,6 +22,8 @@ var art_node: Node2D
 var stars: Array[Vector3] = []
 var cat_tex: Dictionary = {}
 var donat_sheet: Array[Texture2D] = []
+var items_sheet: Array[Texture2D] = []
+var menu_bg_tex: Texture2D = null
 var fish_tex: Dictionary = {}
 var cached_skin: int = -1
 
@@ -45,6 +47,8 @@ func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
     fish_tex = PixelSprites.make_fish_textures()
     donat_sheet = SheetLoader.load_sheet("donat_sheet", 3, 2)
+    items_sheet = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4])
+    menu_bg_tex = SheetLoader.load_single_texture("market_bg")
     _refresh_cat_tex()
 
     for i in range(36):
@@ -398,7 +402,11 @@ func _on_art_draw() -> void:
         _draw_story_portrait()
 
 func _draw_sky_bg(alpha: float) -> void:
-    art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.05, 0.48, 0.68, alpha), true)
+    if menu_bg_tex != null:
+        art_node.draw_texture_rect(menu_bg_tex, Rect2(Vector2.ZERO, Vector2(1280, 720)), false, Color(0.55, 0.65, 0.85, alpha))
+        art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.10, 0.22, 0.56 * alpha), true)
+    else:
+        art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.05, 0.48, 0.68, alpha), true)
     for s in stars:
         var tw := 0.35 + 0.65 * absf(sin(anim_t * 2.4 + s.z))
         art_node.draw_rect(Rect2(Vector2(s.x, s.y), Vector2(4, 4)), Color(1.0, 0.96, 0.80, tw * alpha), true)
@@ -417,7 +425,8 @@ func _draw_loading_scene() -> void:
     var sway := sin(anim_t * 4.5) * 16.0
     var fish_pos := Vector2(730.0 + sway, 325.0 + cos(anim_t * 4.5) * 8.0)
     art_node.draw_line(Vector2(730.0, 175.0), fish_pos, Color("#FFF8EE"), 3.0)
-    art_node.draw_texture_rect(fish_tex["red"], Rect2(fish_pos + Vector2(-56, -24), Vector2(112, 48)), false)
+    var r_tex: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
+    art_node.draw_texture_rect(r_tex, Rect2(fish_pos + Vector2(-46, -24), Vector2(92, 48)), false)
 
     var bar_y := 520.0
     art_node.draw_line(Vector2(420, bar_y), Vector2(860, bar_y), Color("#200B38"), 28.0, true)
@@ -434,8 +443,10 @@ func _draw_title_mascot() -> void:
     else:
         var tex: Texture2D = cat_tex["idle"]
         art_node.draw_texture_rect(tex, Rect2(Vector2(552, 300 + bob), Vector2(176, 140)), false)
-    art_node.draw_texture_rect(fish_tex["red"], Rect2(Vector2(775, 330 + sin(anim_t * 4.2) * 8.0), Vector2(112, 48)), false)
-    art_node.draw_texture_rect(fish_tex["blue"], Rect2(Vector2(395, 340 + cos(anim_t * 3.8) * 8.0), Vector2(106, 40)), false)
+    var r_tex2: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
+    art_node.draw_texture_rect(r_tex2, Rect2(Vector2(775, 330 + sin(anim_t * 4.2) * 8.0), Vector2(96, 48)), false)
+    var b_tex2: Texture2D = items_sheet[1] if items_sheet.size() >= 2 else fish_tex["blue"]
+    art_node.draw_texture_rect(b_tex2, Rect2(Vector2(405, 342 + cos(anim_t * 3.8) * 8.0), Vector2(92, 40)), false)
 
 func _draw_story_portrait() -> void:
     var center := Vector2(640, 295)
@@ -457,4 +468,5 @@ func _draw_story_portrait() -> void:
         art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -62.0 + talk_bob), Vector2(dw, 126.0)), false, pal.get("tint", Color.WHITE))
     else:
         art_node.draw_texture_rect(tex, Rect2(center + Vector2(-72, -58 + talk_bob), Vector2(144, 114)), false)
+
 

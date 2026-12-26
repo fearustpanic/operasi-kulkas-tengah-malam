@@ -17,6 +17,7 @@ var front_overlay: Node2D
 var fish_textures: Dictionary = {}
 var rina_frames: Array[Texture2D] = []
 var merchant_frames: Array[Texture2D] = []
+var items_frames: Array[Texture2D] = []
 var use_sprite_sheets: bool = false
 
 var merchant_has_red: bool = false
@@ -47,6 +48,7 @@ func _ready() -> void:
     fish_textures = PixelSprites.make_fish_textures()
     rina_frames = SheetLoader.load_sheet("rina_sheet", 3, 2)
     merchant_frames = SheetLoader.load_sheet("pedagang_sheet", 3, 2)
+    items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4])
     use_sprite_sheets = (rina_frames.size() >= 6 and merchant_frames.size() >= 6)
 
     front_overlay = Node2D.new()
@@ -329,10 +331,11 @@ func _draw_procedural_cutscene() -> void:
 
 func _on_front_draw() -> void:
     if flying_fish != "none":
-        var f_tex: Texture2D = fish_textures["red"] if flying_fish == "red" else fish_textures["blue"]
+        var f_tex: Texture2D = (items_frames[0] if flying_fish == "red" else items_frames[1]) if items_frames.size() >= 2 else (fish_textures["red"] if flying_fish == "red" else fish_textures["blue"])
         front_overlay.draw_circle(flying_fish_pos, 30.0, Color(1.0, 0.94, 0.55, 0.38))
         front_overlay.draw_texture_rect(f_tex, Rect2(flying_fish_pos + Vector2(-34, -15), Vector2(68, 30)), false)
 
     if swap_flash_t > 0.0:
         var mp := Vector2(rina_x + 38.0, ground_y_ref - 64.0)
         front_overlay.draw_circle(mp, 26.0 * (swap_flash_t / 0.4), Color(1.0, 0.96, 0.72, 0.65))
+
