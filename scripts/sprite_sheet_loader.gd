@@ -49,7 +49,47 @@ static func load_donat_skin(skin_idx: int) -> Array[Texture2D]:
         if skin_idx == 0:
             frames.append(ImageTexture.create_from_image(im))
         else:
-            var recolored: Image = _recolor_donat_fur(im, skin_idx)
+            var recolored: Image = _recolor_fur_region(im, skin_idx, 0.0, 0.0, 1.0, 1.0, 0.24, 0.25)
+            frames.append(ImageTexture.create_from_image(recolored))
+
+    GameState.sprite_cache[cache_key] = frames
+    return frames
+
+static func load_rina_with_cat_skin(skin_idx: int) -> Array[Texture2D]:
+    var cache_key := "rina_skin_%d" % skin_idx
+    if GameState.sprite_cache.has(cache_key):
+        return GameState.sprite_cache[cache_key]
+
+    var base_images: Array[Image] = []
+    if GameState.sprite_cache.has("rina_base_images"):
+        base_images = GameState.sprite_cache["rina_base_images"]
+    else:
+        base_images = _extract_sheet_images("rina_sheet", 3, 2, [], {})
+        GameState.sprite_cache["rina_base_images"] = base_images
+
+    var frames: Array[Texture2D] = []
+    for i in range(base_images.size()):
+        var im: Image = base_images[i]
+        # Frame 0 & 1 tidak ada kucing; Frame 2..5 ada Donat di tangan/kandang Kak Rina!
+        if skin_idx == 0 or i < 2:
+            frames.append(ImageTexture.create_from_image(im))
+        else:
+            # Batasi area kucing di bagian bawah-kanan setiap pose agar wajah & rambut Kak Rina 100% aman!
+            var rx0: float = 0.22
+            var ry0: float = 0.44
+            if i == 2:
+                rx0 = 0.30
+                ry0 = 0.56
+            elif i == 3:
+                rx0 = 0.34
+                ry0 = 0.40
+            elif i == 4:
+                rx0 = 0.14
+                ry0 = 0.44
+            elif i == 5:
+                rx0 = 0.42
+                ry0 = 0.52
+            var recolored: Image = _recolor_fur_region(im, skin_idx, rx0, ry0, 1.0, 1.0, 0.46, 0.46)
             frames.append(ImageTexture.create_from_image(recolored))
 
     GameState.sprite_cache[cache_key] = frames
@@ -72,7 +112,6 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
     var cw: int = sw / cols
     var ch: int = sh / rows
 
-    # Hapus potensi tanda air kecil di pojok kanan bawah gambar agar sel terakhir tidak terpotong melebar!
     var bg_sample: Color = src_img.get_pixel(4, 4)
     var wm_w: int = int(float(sw) * 0.08)
     var wm_h: int = int(float(sh) * 0.12)
@@ -104,13 +143,17 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
 
     return result
 
-static func _recolor_donat_fur(src: Image, skin_idx: int) -> Image:
+static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: float, rx1: float, ry1: float, min_sat: float, min_val: float) -> Image:
     var img: Image = src.duplicate()
     var w: int = img.get_width()
     var h: int = img.get_height()
+    var x_start: int = int(float(w) * rx0)
+    var y_start: int = int(float(h) * ry0)
+    var x_end: int = int(float(w) * rx1)
+    var y_end: int = int(float(h) * ry1)
 
-    for y in range(h):
-        for x in range(w):
+    for y in range(y_start, y_end):
+        for x in range(x_start, x_end):
             var c: Color = img.get_pixel(x, y)
             if c.a < 0.5:
                 continue
@@ -118,37 +161,34 @@ static func _recolor_donat_fur(src: Image, skin_idx: int) -> Image:
             var sat: float = c.s
             var val: float = c.v
 
-            # Targetkan HANYA bulu oranye & belang coklat-oranye Donat (outline, ikan merah/hijau/biru, & bintang kuning aman!)
-            var is_orange_fur: bool = (hue >= 0.032 and hue <= 0.130 and sat >= 0.24 and val >= 0.25)
+            var is_orange_fur: bool = (hue >= 0.032 and hue <= 0.130 and sat >= min_sat and val >= min_val)
             if not is_orange_fur:
                 continue
 
             var nc: Color = c
             if skin_idx == 1:
-                # Moka Latte (coklat hangat lembut)
                 nc = Color.from_hsv(0.070, sat * 0.52, val * 0.72, c.a)
             elif skin_idx == 2:
-                # Abu Mochi (abu-abu kebiruan manis)
                 nc = Color.from_hsv(0.59, sat * 0.22, lerpf(val * 0.80, 0.78, 0.20), c.a)
             elif skin_idx == 3:
-                # Putih Salju (putih bersih dengan belang perak super halus)
                 if val < 0.74:
                     nc = Color.from_hsv(0.09, sat * 0.14, lerpf(val, 0.86, 0.52), c.a)
                 else:
                     nc = Color.from_hsv(0.09, sat * 0.06, lerpf(val, 0.97, 0.78), c.a)
             elif skin_idx == 4:
-                # Belang Tiga / Calico (bercak putih, oranye, & hitam kecoklatan!)
-                var nx: float = float(x) / maxf(1.0, float(w))
-                var ny: float = float(y) / maxf(1.0, float(h))
-                var patch: float = sin(nx * 7.2 + ny * 3.4) + cos(ny * 6.2 - nx * 2.8)
-                if patch > 0.68:
+                # Belang Tiga / Calico rapi: perut bawah lebih putih, bercak oranye & hitam manis di punggung
+                var nx: float = float(x - x_start) / maxf(1.0, float(x_end - x_start))
+                var ny: float = float(y - y_start) / maxf(1.0, float(y_end - y_start))
+                var patch: float = sin(nx * 8.5 + ny * 3.0) + cos(ny * 5.5 - nx * 4.2)
+                if ny > 0.68:
+                    nc = Color.from_hsv(0.09, sat * 0.08, lerpf(val, 0.96, 0.72), c.a)
+                elif patch > 0.72:
                     nc = c
-                elif patch < -0.55:
-                    nc = Color.from_hsv(0.06, sat * 0.26, val * 0.34, c.a)
+                elif patch < -0.78:
+                    nc = Color.from_hsv(0.06, sat * 0.24, val * 0.36, c.a)
                 else:
-                    nc = Color.from_hsv(0.09, sat * 0.06, lerpf(val, 0.96, 0.74), c.a)
+                    nc = Color.from_hsv(0.09, sat * 0.07, lerpf(val, 0.96, 0.74), c.a)
             elif skin_idx == 5:
-                # Stroberi Pink (pink pastel menggemaskan)
                 nc = Color.from_hsv(0.945, sat * 0.56, minf(1.0, val * 1.06), c.a)
 
             img.set_pixel(x, y, nc)

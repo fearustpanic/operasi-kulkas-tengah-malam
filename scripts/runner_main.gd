@@ -541,6 +541,10 @@ func _trigger_caught_cutscene() -> void:
         var ox: float = float(o["x"])
         return ox < min_clear or ox > max_clear
     )
+    collectibles = collectibles.filter(func(c: Dictionary) -> bool:
+        var cx: float = float(c["x"])
+        return cx < min_clear or cx > max_clear
+    )
     queue_redraw()
 
     var cut := SideCutsceneScript.new()
@@ -598,11 +602,10 @@ func _generate_chunks_ahead() -> void:
             next_spawn_x += 650.0
 
         elif pattern == 3:
+            # Mobil parkir: camilan HANYA di kolong bawah sebagai pemandu jalur BERGULING!
             obstacles.append({"x": x0 + 135.0, "y": GROUND_Y - 124.0, "w": 170.0, "h": 80.0, "kind": "parked_car", "hit": false})
             for i in range(3):
-                collectibles.append({"x": x0 + 172.0 + float(i) * 46.0, "y": GROUND_Y - 22.0, "kind": "biscuit", "collected": false})
-            for i in range(3):
-                collectibles.append({"x": x0 + 168.0 + float(i) * 52.0, "y": GROUND_Y - 170.0, "kind": "red", "collected": false})
+                collectibles.append({"x": x0 + 168.0 + float(i) * 48.0, "y": GROUND_Y - 18.0, "kind": "biscuit", "collected": false})
             next_spawn_x += 740.0
 
         elif pattern == 4:
@@ -777,4 +780,5 @@ func _draw_collectible_icon(canvas: Node2D, pos: Vector2, kind: String, sc: floa
         canvas.draw_texture_rect(fish_tex["blue"], Rect2(pos - sz * 0.5, sz), false)
     else:
         canvas.draw_circle(pos, 12.0 * sc, Color("#FFD43B"))
+
 
