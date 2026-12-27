@@ -18,6 +18,10 @@ var controls: CanvasLayer
 var ui_flow: CanvasLayer
 var hud_layer: CanvasLayer
 var hud_art: Node2D
+var hud_menu_btn: Button
+
+var pause_layer: CanvasLayer
+var is_paused_menu: bool = false
 
 var fish_tex: Dictionary = {}
 var rina_run: Array[Texture2D] = []
@@ -82,6 +86,7 @@ var result_title: Label
 var result_desc: Label
 var result_btn_retry: Button
 var result_btn_shop: Button
+var result_btn_menu: Button
 var result_btn_next: Button
 
 func _ready() -> void:
@@ -90,7 +95,6 @@ func _ready() -> void:
     rina_run = SheetLoader.load_anim_sheet("rina_run_anim", 3, 2)
     merchant_run = SheetLoader.load_anim_sheet("pedagang_run_anim", 3, 2)
     warga_run = SheetLoader.load_anim_sheet("warga_run_anim", 3, 2)
-    # Hanya bersihkan kantong biru di lapak (0) dan plang oranye (1) ? TIDAK pada mobil biru atau ember biru!
     props_frames = SheetLoader.load_sheet("props_sheet", 3, 2, [0, 1])
     items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
 
@@ -112,6 +116,7 @@ func _ready() -> void:
     add_child(controls)
 
     _setup_hud()
+    _setup_pause_menu()
     _setup_shout_bubble()
     _setup_result_popup()
 
@@ -136,6 +141,14 @@ func _make_style(bg: Color, border: Color, radius: int = 12, bw: int = 3) -> Sty
     sb.corner_radius_bottom_left = radius
     sb.corner_radius_bottom_right = radius
     return sb
+
+func _style_popup_btn(btn: Button, bg: Color, hover: Color, font_sz: int = 18) -> void:
+    btn.add_theme_stylebox_override("normal", _make_style(bg, Color("#200B38"), 12, 4))
+    btn.add_theme_stylebox_override("hover", _make_style(hover, Color("#200B38"), 12, 4))
+    btn.add_theme_stylebox_override("pressed", _make_style(bg.darkened(0.12), Color("#200B38"), 12, 4))
+    btn.add_theme_color_override("font_color", Color("#200B38"))
+    btn.add_theme_color_override("font_hover_color", Color("#200B38"))
+    btn.add_theme_font_size_override("font_size", font_sz)
 
 func _setup_shout_bubble() -> void:
     shout_panel = Panel.new()
@@ -164,11 +177,19 @@ func _setup_hud() -> void:
     hud_art.draw.connect(_on_hud_draw)
     hud_layer.add_child(hud_art)
 
-    lbl_red = _make_hud_num(Vector2(822, 22))
-    lbl_blue = _make_hud_num(Vector2(980, 22))
-    lbl_biscuit = _make_hud_num(Vector2(1126, 22))
+    lbl_red = _make_hud_num(Vector2(760, 22))
+    lbl_blue = _make_hud_num(Vector2(908, 22))
+    lbl_biscuit = _make_hud_num(Vector2(1046, 22))
 
-    # Tampilkan Poin aktif di sebelah hati kiri atas
+    # Tombol MENU di pojok kanan atas HUD (selalu mudah dijangkau!)
+    hud_menu_btn = Button.new()
+    hud_menu_btn.text = "MENU"
+    hud_menu_btn.position = Vector2(1168, 18)
+    hud_menu_btn.size = Vector2(92, 42)
+    _style_popup_btn(hud_menu_btn, Color("#FFF8EE"), Color("#FFE8CC"), 16)
+    hud_menu_btn.pressed.connect(_open_pause_menu)
+    hud_layer.add_child(hud_menu_btn)
+
     lbl_pts = Label.new()
     lbl_pts.text = "+0 Poin"
     lbl_pts.position = Vector2(92, 28)
@@ -182,7 +203,7 @@ func _setup_hud() -> void:
     lbl_dist = Label.new()
     lbl_dist.text = "0m"
     lbl_dist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    lbl_dist.position = Vector2(470, 14)
+    lbl_dist.position = Vector2(455, 14)
     lbl_dist.size = Vector2(220, 40)
     lbl_dist.add_theme_font_size_override("font_size", 30)
     lbl_dist.add_theme_color_override("font_color", Color("#FFE891"))
@@ -192,7 +213,7 @@ func _setup_hud() -> void:
 
     lbl_time = Label.new()
     lbl_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    lbl_time.position = Vector2(465, 50)
+    lbl_time.position = Vector2(450, 50)
     lbl_time.size = Vector2(230, 26)
     lbl_time.add_theme_font_size_override("font_size", 14)
     lbl_time.add_theme_color_override("font_color", Color("#FFF3DE"))
@@ -200,11 +221,88 @@ func _setup_hud() -> void:
     lbl_time.add_theme_constant_override("outline_size", 4)
     hud_layer.add_child(lbl_time)
 
+func _setup_pause_menu() -> void:
+    pause_layer = CanvasLayer.new()
+    pause_layer.layer = 24
+    pause_layer.visible = false
+    pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(pause_layer)
+
+    var dim := ColorRect.new()
+    dim.size = Vector2(1280, 720)
+    dim.color = Color(0.06, 0.08, 0.16, 0.62)
+    pause_layer.add_child(dim)
+
+    var card := Panel.new()
+    card.position = Vector2(420, 155)
+    card.size = Vector2(440, 410)
+    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 18, 5))
+    pause_layer.add_child(card)
+
+    var title := Label.new()
+    title.text = "MENU PERMAINAN"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.position = Vector2(20, 26)
+    title.size = Vector2(400, 44)
+    title.add_theme_font_size_override("font_size", 28)
+    title.add_theme_color_override("font_color", Color("#200B38"))
+    card.add_child(title)
+
+    var btn_resume := Button.new()
+    btn_resume.text = "LANJUT MAIN"
+    btn_resume.position = Vector2(70, 92)
+    btn_resume.size = Vector2(300, 58)
+    _style_popup_btn(btn_resume, Color("#69DB7C"), Color("#8CE99A"), 20)
+    btn_resume.pressed.connect(_close_pause_menu)
+    card.add_child(btn_resume)
+
+    var btn_retry := Button.new()
+    btn_retry.text = "ULANGI LEVEL"
+    btn_retry.position = Vector2(70, 166)
+    btn_retry.size = Vector2(300, 58)
+    _style_popup_btn(btn_retry, Color("#FF9408"), Color("#FFB03B"), 20)
+    btn_retry.pressed.connect(_on_retry_pressed)
+    card.add_child(btn_retry)
+
+    var btn_shop := Button.new()
+    btn_shop.text = "TOKO AKSESORIS"
+    btn_shop.position = Vector2(70, 240)
+    btn_shop.size = Vector2(300, 58)
+    _style_popup_btn(btn_shop, Color("#FFE066"), Color("#FFF099"), 20)
+    btn_shop.pressed.connect(_on_pause_shop_pressed)
+    card.add_child(btn_shop)
+
+    var btn_home := Button.new()
+    btn_home.text = "MENU UTAMA"
+    btn_home.position = Vector2(70, 314)
+    btn_home.size = Vector2(300, 58)
+    _style_popup_btn(btn_home, Color("#8AB4F8"), Color("#B8D4FF"), 20)
+    btn_home.pressed.connect(_on_main_menu_pressed)
+    card.add_child(btn_home)
+
+func _open_pause_menu() -> void:
+    if not game_started or game_over or is_paused_menu:
+        return
+    is_paused_menu = true
+    SoundManager.play_tick()
+    controls.call("set_active", false)
+    pause_layer.visible = true
+    get_tree().paused = true
+
+func _close_pause_menu() -> void:
+    if not is_paused_menu:
+        return
+    is_paused_menu = false
+    SoundManager.play_tick()
+    pause_layer.visible = false
+    controls.call("set_active", true)
+    get_tree().paused = false
+
 func _make_hud_num(pos: Vector2) -> Label:
     var l := Label.new()
     l.text = "0"
     l.position = pos
-    l.size = Vector2(90, 40)
+    l.size = Vector2(85, 40)
     l.add_theme_font_size_override("font_size", 28)
     l.add_theme_color_override("font_color", Color.WHITE)
     l.add_theme_color_override("font_outline_color", Color("#200B38"))
@@ -224,15 +322,15 @@ func _setup_result_popup() -> void:
     result_layer.add_child(dim)
 
     var card := Panel.new()
-    card.position = Vector2(290, 130)
-    card.size = Vector2(700, 430)
+    card.position = Vector2(280, 115)
+    card.size = Vector2(720, 465)
     card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 20, 5))
     result_layer.add_child(card)
 
     result_title = Label.new()
     result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     result_title.position = Vector2(20, 24)
-    result_title.size = Vector2(660, 50)
+    result_title.size = Vector2(680, 50)
     result_title.add_theme_font_size_override("font_size", 32)
     result_title.add_theme_color_override("font_color", Color("#D62246"))
     card.add_child(result_title)
@@ -241,62 +339,61 @@ func _setup_result_popup() -> void:
     result_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     result_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
     result_desc.position = Vector2(35, 84)
-    result_desc.size = Vector2(630, 200)
+    result_desc.size = Vector2(650, 195)
     result_desc.add_theme_font_size_override("font_size", 19)
     result_desc.add_theme_color_override("font_color", Color("#200B38"))
     card.add_child(result_desc)
 
     result_btn_retry = Button.new()
     result_btn_retry.text = "ULANGI"
-    result_btn_retry.position = Vector2(40, 326)
-    result_btn_retry.size = Vector2(190, 64)
-    _style_popup_btn(result_btn_retry, Color("#FF9408"), Color("#FFB03B"))
+    result_btn_retry.size = Vector2(204, 58)
+    _style_popup_btn(result_btn_retry, Color("#FF9408"), Color("#FFB03B"), 18)
     result_btn_retry.pressed.connect(_on_retry_pressed)
     card.add_child(result_btn_retry)
 
     result_btn_shop = Button.new()
     result_btn_shop.text = "TOKO AKSESORIS"
-    result_btn_shop.position = Vector2(246, 326)
-    result_btn_shop.size = Vector2(210, 64)
-    _style_popup_btn(result_btn_shop, Color("#FFE066"), Color("#FFF099"))
+    result_btn_shop.size = Vector2(204, 58)
+    _style_popup_btn(result_btn_shop, Color("#FFE066"), Color("#FFF099"), 17)
     result_btn_shop.pressed.connect(_on_shop_pressed)
     card.add_child(result_btn_shop)
 
+    result_btn_menu = Button.new()
+    result_btn_menu.text = "MENU UTAMA"
+    result_btn_menu.size = Vector2(204, 58)
+    _style_popup_btn(result_btn_menu, Color("#8AB4F8"), Color("#B8D4FF"), 18)
+    result_btn_menu.pressed.connect(_on_main_menu_pressed)
+    card.add_child(result_btn_menu)
+
     result_btn_next = Button.new()
     result_btn_next.text = "LEVEL 2 >>"
-    result_btn_next.position = Vector2(472, 326)
-    result_btn_next.size = Vector2(190, 64)
-    _style_popup_btn(result_btn_next, Color("#69DB7C"), Color("#8CE99A"))
+    result_btn_next.size = Vector2(204, 58)
+    _style_popup_btn(result_btn_next, Color("#69DB7C"), Color("#8CE99A"), 18)
     result_btn_next.pressed.connect(_on_next_level_pressed)
     card.add_child(result_btn_next)
-
-func _style_popup_btn(btn: Button, bg: Color, hover: Color) -> void:
-    btn.add_theme_stylebox_override("normal", _make_style(bg, Color("#200B38"), 14, 4))
-    btn.add_theme_stylebox_override("hover", _make_style(hover, Color("#200B38"), 14, 4))
-    btn.add_theme_color_override("font_color", Color("#200B38"))
-    btn.add_theme_font_size_override("font_size", 18)
 
 func _on_mission_ready() -> void:
     game_started = true
     hud_layer.visible = true
+    hud_menu_btn.visible = true
     controls.call("set_active", true)
     controls.call("set_steal_mode", true)
     get_tree().paused = false
     ui_flow.call("show_temp_instruction", "Tekan [LOMPAT CURI / Spasi / Panah Atas] untuk melompat menyambar Ikan Salmon!", 3.0)
 
 func _on_jump_input() -> void:
-    if game_started and not game_over and phase == 2:
+    if game_started and not game_over and not is_paused_menu and phase == 2:
         cat.call("try_jump")
 
 func _on_roll_input() -> void:
-    if game_started and not game_over and phase == 2:
+    if game_started and not game_over and not is_paused_menu and phase == 2:
         cat.call("try_roll", true)
 
 func _on_roll_hold_changed(is_holding: bool) -> void:
     holding_roll_btn = is_holding
 
 func _on_steal_hold_changed(is_holding: bool) -> void:
-    if is_holding and phase == 1:
+    if is_holding and phase == 1 and not is_paused_menu:
         steal_triggered = true
 
 func _input(event: InputEvent) -> void:
@@ -305,6 +402,14 @@ func _input(event: InputEvent) -> void:
     if event is InputEventKey:
         var ke := event as InputEventKey
         if not ke.pressed or ke.echo:
+            return
+        if ke.keycode == KEY_ESCAPE:
+            if is_paused_menu:
+                _close_pause_menu()
+            else:
+                _open_pause_menu()
+            return
+        if is_paused_menu:
             return
         if phase == 1:
             if ke.keycode == KEY_UP or ke.keycode == KEY_W or ke.keycode == KEY_SPACE or ke.keycode == KEY_E or ke.keycode == KEY_ENTER:
@@ -321,7 +426,7 @@ func _process(delta: float) -> void:
     anim_t += delta
     lbl_time.text = str(bg_node.call("get_time_badge_text"))
 
-    if not game_started or game_over:
+    if not game_started or game_over or is_paused_menu:
         return
 
     if phase == 1:
@@ -359,7 +464,6 @@ func _process_steal_phase(delta: float) -> void:
             _start_endless_chase()
         return
 
-    # Donat mendekat dengan mulus lalu LANGSUNG MELOMPAT begitu tombol ditekan (tanpa ancang-ancang penyet!)
     var launch_x := stall_world_x - 108.0
     if cat.position.x < launch_x:
         var approach_spd := 310.0 if steal_triggered else 155.0
@@ -515,6 +619,7 @@ func _on_hit_obstacle() -> void:
     if game_over:
         return
     hp = 0
+    hud_menu_btn.visible = false
     hud_art.queue_redraw()
     _update_live_points()
     GameState.add_points(run_points)
@@ -555,27 +660,45 @@ func _show_game_over_popup() -> void:
     var can_next: bool = (GameState.current_level < GameState.max_level) and (level_goal_unlocked or distance_m >= LEVEL_GOAL_METERS)
     result_btn_next.visible = can_next
     if can_next:
-        result_btn_retry.position.x = 40
-        result_btn_shop.position.x = 246
-        result_btn_next.position.x = 472
+        result_btn_retry.position = Vector2(132, 304)
+        result_btn_next.position = Vector2(384, 304)
+        result_btn_shop.position = Vector2(132, 378)
+        result_btn_menu.position = Vector2(384, 378)
     else:
-        result_btn_retry.position.x = 125
-        result_btn_shop.position.x = 365
+        result_btn_retry.position = Vector2(40, 344)
+        result_btn_shop.position = Vector2(258, 344)
+        result_btn_menu.position = Vector2(476, 344)
     result_layer.visible = true
 
 func _on_retry_pressed() -> void:
     GameState.skip_title_once = true
+    GameState.open_shop_once = false
     get_tree().paused = false
     get_tree().reload_current_scene()
 
 func _on_shop_pressed() -> void:
     GameState.open_shop_once = true
+    GameState.skip_title_once = false
+    get_tree().paused = false
+    get_tree().reload_current_scene()
+
+func _on_pause_shop_pressed() -> void:
+    if phase == 2 and not game_over and run_points > 0:
+        GameState.add_points(run_points)
+    _on_shop_pressed()
+
+func _on_main_menu_pressed() -> void:
+    if phase == 2 and not game_over and run_points > 0:
+        GameState.add_points(run_points)
+    GameState.skip_title_once = false
+    GameState.open_shop_once = false
     get_tree().paused = false
     get_tree().reload_current_scene()
 
 func _on_next_level_pressed() -> void:
     GameState.current_level += 1
     GameState.skip_title_once = true
+    GameState.open_shop_once = false
     get_tree().paused = false
     get_tree().reload_current_scene()
 
@@ -701,7 +824,6 @@ func _draw() -> void:
         _draw_chaser_crowd()
 
 func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
-    # Sejajarkan lapak ikan di garis trotoar toko (GROUND_Y - 22) dan ikuti pencahayaan waktu agar 1 barisan dengan kedai belakang!
     var stall_base_y: float = GROUND_Y - 22.0
     var w_tint: Color = bg_node.call("get_world_tint")
     var stall_tint: Color = w_tint.lerp(Color.WHITE, 0.25)
@@ -712,14 +834,12 @@ func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
         draw_rect(Rect2(Vector2(sx - 85, stall_base_y - 135), Vector2(170, 135)), Color("#B87B4B") * stall_tint, true)
         draw_rect(Rect2(Vector2(sx - 85, stall_base_y - 135), Vector2(170, 135)), outline, false, 3.5)
 
-    # Rak BAWAH: Ikan Asin (biru murah) ? tanpa sinar kuning bulat!
     var b_tex: Texture2D = items_frames[1] if items_frames.size() >= 2 else fish_tex["blue"]
     var b_asp: float = float(b_tex.get_width()) / maxf(1.0, float(b_tex.get_height()))
     var bh: float = 24.0
     var bw: float = bh * b_asp
     draw_texture_rect(b_tex, Rect2(Vector2(sx - bw * 0.5, stall_base_y - 60.0), Vector2(bw, bh)), false, stall_tint)
 
-    # Rak ATAS: Ikan Salmon (merah mahal) ? bersih tanpa lingkaran sinar kuning!
     if not fish_grabbed:
         var r_tex: Texture2D = items_frames[0] if items_frames.size() >= 1 else fish_tex["red"]
         var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
@@ -728,7 +848,6 @@ func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
         draw_texture_rect(r_tex, Rect2(Vector2(sx - rw * 0.5, stall_base_y - 110.0), Vector2(rw, rh)), false)
 
 func _draw_chaser_crowd() -> void:
-    # Semua 3 pengejar kini seragam proporsi chibi & tinggi yang pas!
     var base_x := 142.0 + chaser_offset
     var f_warga: int = int(anim_t * 11.0 + 1.0) % 6
     var f_rina: int = int(anim_t * 11.0 + 3.0) % 6
@@ -759,9 +878,9 @@ func _on_hud_draw() -> void:
         else:
             hud_art.draw_circle(h_pos, 16.0, Color("#FF5C77") if i < hp else Color("#283655"))
 
-    _draw_collectible_icon(hud_art, Vector2(782, 42), "red", 1.0)
-    _draw_collectible_icon(hud_art, Vector2(940, 42), "blue", 1.0)
-    _draw_collectible_icon(hud_art, Vector2(1092, 42), "biscuit", 1.0)
+    _draw_collectible_icon(hud_art, Vector2(720, 42), "red", 1.0)
+    _draw_collectible_icon(hud_art, Vector2(868, 42), "blue", 1.0)
+    _draw_collectible_icon(hud_art, Vector2(1012, 42), "biscuit", 1.0)
 
 func _draw_collectible_icon(canvas: Node2D, pos: Vector2, kind: String, sc: float) -> void:
     if items_frames.size() >= 3:

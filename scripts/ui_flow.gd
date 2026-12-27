@@ -410,6 +410,28 @@ func _build_story_ui() -> void:
     story_container.size = Vector2(1280, 720)
     add_child(story_container)
 
+    var story_menu_btn := Button.new()
+    story_menu_btn.text = "< MENU"
+    story_menu_btn.position = Vector2(24, 22)
+    story_menu_btn.size = Vector2(118, 44)
+    _style_button(story_menu_btn, Color("#8AB4F8"), Color("#B8D4FF"), Color("#200B38"), Color("#200B38"), 17)
+    story_menu_btn.pressed.connect(func():
+        SoundManager.play_tick()
+        _enter_state(State.TITLE)
+    )
+    story_container.add_child(story_menu_btn)
+
+    var story_menu_btn := Button.new()
+    story_menu_btn.text = "< MENU"
+    story_menu_btn.position = Vector2(24, 22)
+    story_menu_btn.size = Vector2(118, 44)
+    _style_button(story_menu_btn, Color("#8AB4F8"), Color("#B8D4FF"), Color("#200B38"), Color("#200B38"), 17)
+    story_menu_btn.pressed.connect(func():
+        SoundManager.play_tick()
+        _enter_state(State.TITLE)
+    )
+    story_container.add_child(story_menu_btn)
+
     var lvl_badge := Panel.new()
     lvl_badge.position = Vector2(410, 112)
     lvl_badge.size = Vector2(460, 48)
@@ -583,7 +605,7 @@ func _on_fg_draw() -> void:
             var dw: float = dh * asp
             var rect := Rect2(Vector2(550.0 - dw * 0.5, 428.0 - dh), Vector2(dw, dh))
             fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet)
+            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, "run_empty", fi)
 
         var sway := sin(anim_t * 4.5) * 14.0
         var fish_pos := Vector2(738.0 + sway, 338.0 + cos(anim_t * 4.5) * 7.0)
@@ -608,7 +630,7 @@ func _on_fg_draw() -> void:
             var dw: float = dh * asp
             var rect := Rect2(Vector2(640.0 - dw * 0.5, 444.0 - dh), Vector2(dw, dh))
             fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet)
+            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, "idle", 0)
 
         var r_tex: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
         var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
@@ -629,7 +651,7 @@ func _on_fg_draw() -> void:
             var dw: float = dh * asp
             var rect := Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 4.0), Vector2(dw, dh))
             fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet)
+            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, "run_empty", fi)
 
     elif state == State.SHOP:
         # Preview besar Donat memakai aksesoris yang sedang dipilih di Toko!
@@ -643,7 +665,7 @@ func _on_fg_draw() -> void:
             var dw: float = dh * asp
             var rect := Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 8.0), Vector2(dw, dh))
             fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, shop_selected_idx, acc_sheet)
+            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, shop_selected_idx, acc_sheet, "idle", 0)
 
     elif state == State.STORY:
         # Potret cerita DIAM STABIL (tidak bergoyang-goyang!)
@@ -658,4 +680,6 @@ func _on_fg_draw() -> void:
             var dw: float = dh * asp
             var rect := Rect2(center + Vector2(-dw * 0.5, -dh * 0.5), Vector2(dw, dh))
             fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet)
+            var pkey: String = "sulky" if s_idx == 5 else ("jump" if s_idx == 2 else "idle")
+            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, pkey, 0)
+

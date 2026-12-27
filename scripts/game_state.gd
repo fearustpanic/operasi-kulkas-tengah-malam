@@ -12,16 +12,16 @@ var open_shop_once: bool = false
 var sprite_cache: Dictionary = {}
 
 var cat_skin_index: int = 0
-var equipped_accessory: int = -1 # -1 = tanpa aksesoris, 0..5 = indeks aksesoris
+var equipped_accessory: int = -1
 var unlocked_accessories: Array[int] = []
 
 var accessories: Array[Dictionary] = [
-    {"name": "Pita Polkadot", "price": 50, "slot": "head", "scale": 0.42, "ox": 0.14, "oy": -0.02},
-    {"name": "Topi Jerami", "price": 100, "slot": "head", "scale": 0.56, "ox": 0.12, "oy": -0.10},
-    {"name": "Kacamata Keren", "price": 150, "slot": "eyes", "scale": 0.36, "ox": 0.22, "oy": 0.28},
-    {"name": "Syal Rajut", "price": 200, "slot": "neck", "scale": 0.50, "ox": 0.10, "oy": 0.54},
-    {"name": "Topi Koki", "price": 300, "slot": "head", "scale": 0.50, "ox": 0.12, "oy": -0.14},
-    {"name": "Mahkota Raja", "price": 500, "slot": "head", "scale": 0.44, "ox": 0.14, "oy": -0.12}
+    {"name": "Pita Polkadot", "price": 50, "slot": "head", "scale": 0.24, "dx": -0.05, "dy": 0.04, "anchor_bottom": true},
+    {"name": "Topi Jerami", "price": 100, "slot": "head", "scale": 0.32, "dx": 0.00, "dy": 0.10, "anchor_bottom": true},
+    {"name": "Kacamata Keren", "price": 150, "slot": "eyes", "scale": 0.20, "dx": 0.01, "dy": 0.00, "anchor_bottom": false},
+    {"name": "Syal Rajut", "price": 200, "slot": "neck", "scale": 0.34, "dx": -0.01, "dy": 0.02, "anchor_bottom": false},
+    {"name": "Topi Koki", "price": 300, "slot": "head", "scale": 0.32, "dx": -0.01, "dy": 0.07, "anchor_bottom": true},
+    {"name": "Mahkota Raja", "price": 500, "slot": "head", "scale": 0.25, "dx": 0.00, "dy": 0.06, "anchor_bottom": true}
 ]
 
 var cat_skins: Array[Dictionary] = [

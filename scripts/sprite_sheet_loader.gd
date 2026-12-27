@@ -48,7 +48,53 @@ static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2) -> 
 static func load_accessories() -> Array[Texture2D]:
     return load_sheet("accessories_sheet", 3, 2, [2, 3], {})
 
-static func draw_accessory_on_cat(canvas: Node2D, cat_rect: Rect2, acc_idx: int, acc_frames: Array[Texture2D]) -> void:
+static func _get_pose_anchor(pose_key: String, frame_idx: int, slot: String) -> Vector2:
+    var fi: int = clampi(frame_idx, 0, 5)
+    if pose_key == "run_empty":
+        var head_pts := [Vector2(0.74, 0.25), Vector2(0.75, 0.28), Vector2(0.75, 0.25), Vector2(0.74, 0.26), Vector2(0.74, 0.22), Vector2(0.75, 0.28)]
+        var eye_pts := [Vector2(0.79, 0.41), Vector2(0.80, 0.44), Vector2(0.80, 0.41), Vector2(0.79, 0.42), Vector2(0.79, 0.38), Vector2(0.80, 0.44)]
+        var neck_pts := [Vector2(0.73, 0.58), Vector2(0.73, 0.60), Vector2(0.73, 0.58), Vector2(0.73, 0.59), Vector2(0.72, 0.55), Vector2(0.73, 0.60)]
+        if slot == "eyes":
+            return eye_pts[fi]
+        elif slot == "neck":
+            return neck_pts[fi]
+        return head_pts[fi]
+    elif pose_key == "run_salmon":
+        var head_pts := [Vector2(0.69, 0.22), Vector2(0.71, 0.25), Vector2(0.72, 0.22), Vector2(0.69, 0.23), Vector2(0.69, 0.20), Vector2(0.71, 0.25)]
+        var eye_pts := [Vector2(0.74, 0.37), Vector2(0.76, 0.40), Vector2(0.76, 0.37), Vector2(0.74, 0.38), Vector2(0.73, 0.35), Vector2(0.76, 0.40)]
+        var neck_pts := [Vector2(0.68, 0.55), Vector2(0.69, 0.57), Vector2(0.70, 0.54), Vector2(0.68, 0.56), Vector2(0.68, 0.53), Vector2(0.69, 0.57)]
+        if slot == "eyes":
+            return eye_pts[fi]
+        elif slot == "neck":
+            return neck_pts[fi]
+        return head_pts[fi]
+    elif pose_key == "jump":
+        if slot == "eyes":
+            return Vector2(0.61, 0.36)
+        elif slot == "neck":
+            return Vector2(0.57, 0.52)
+        return Vector2(0.56, 0.22)
+    elif pose_key == "dizzy":
+        if slot == "eyes":
+            return Vector2(0.57, 0.49)
+        elif slot == "neck":
+            return Vector2(0.55, 0.62)
+        return Vector2(0.54, 0.36)
+    elif pose_key == "sulky":
+        if slot == "eyes":
+            return Vector2(0.65, 0.34)
+        elif slot == "neck":
+            return Vector2(0.61, 0.54)
+        return Vector2(0.60, 0.16)
+
+    # Default: pose "idle" (donat_sheet[0])
+    if slot == "eyes":
+        return Vector2(0.76, 0.36)
+    elif slot == "neck":
+        return Vector2(0.71, 0.56)
+    return Vector2(0.70, 0.17)
+
+static func draw_accessory_on_cat(canvas: Node2D, cat_rect: Rect2, acc_idx: int, acc_frames: Array[Texture2D], pose_key: String = "idle", frame_idx: int = 0) -> void:
     if acc_idx < 0 or acc_idx >= GameState.accessories.size() or acc_idx >= acc_frames.size():
         return
     var info: Dictionary = GameState.accessories[acc_idx]
@@ -56,9 +102,14 @@ static func draw_accessory_on_cat(canvas: Node2D, cat_rect: Rect2, acc_idx: int,
     var asp: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
     var ah: float = cat_rect.size.y * float(info["scale"])
     var aw: float = ah * asp
-    var cx: float = cat_rect.position.x + cat_rect.size.x * (0.5 + float(info["ox"]))
-    var cy: float = cat_rect.position.y + cat_rect.size.y * float(info["oy"])
-    canvas.draw_texture_rect(tex, Rect2(Vector2(cx - aw * 0.5, cy - ah * 0.5), Vector2(aw, ah)), false)
+    var slot: String = str(info["slot"])
+    var anchor: Vector2 = _get_pose_anchor(pose_key, frame_idx, slot)
+    var px: float = cat_rect.position.x + cat_rect.size.x * (anchor.x + float(info["dx"]))
+    var py: float = cat_rect.position.y + cat_rect.size.y * (anchor.y + float(info["dy"]))
+
+    # Topi, pita, & mahkota memakai titik tumpu BAWAH-TENGAH agar menempel pas di kulit kepala (tidak melayang!)
+    var draw_top: float = (py - ah) if bool(info["anchor_bottom"]) else (py - ah * 0.5)
+    canvas.draw_texture_rect(tex, Rect2(Vector2(px - aw * 0.5, draw_top), Vector2(aw, ah)), false)
 
 static func load_donat_skin(base_name: String, skin_idx: int, is_anim: bool = false) -> Array[Texture2D]:
     var cache_key := "donat_%s_skin_%d" % [base_name, skin_idx]
@@ -74,11 +125,13 @@ static func load_donat_skin(base_name: String, skin_idx: int, is_anim: bool = fa
         GameState.sprite_cache[raw_key] = base_images
 
     var frames: Array[Texture2D] = []
-    for im in base_images:
+    for i in range(base_images.size()):
+        var im: Image = base_images[i]
         if skin_idx == 0:
             frames.append(ImageTexture.create_from_image(im))
         else:
-            var recolored: Image = _recolor_fur_region(im, skin_idx, 0.0, 0.0, 1.0, 1.0, 0.24, 0.25)
+            var protect_salmon: bool = (base_name == "donat_salmon_run_anim") or (base_name == "donat_sheet" and (i == 1 or i == 2))
+            var recolored: Image = _recolor_fur_region(im, skin_idx, 0.0, 0.0, 1.0, 1.0, 0.20, 0.22, protect_salmon)
             frames.append(ImageTexture.create_from_image(recolored))
 
     GameState.sprite_cache[cache_key] = frames
@@ -116,7 +169,8 @@ static func load_rina_with_cat_skin(skin_idx: int) -> Array[Texture2D]:
             elif i == 5:
                 rx0 = 0.42
                 ry0 = 0.52
-            var recolored: Image = _recolor_fur_region(im, skin_idx, rx0, ry0, 1.0, 1.0, 0.46, 0.46)
+            # Ambang saturasi lebih peka (0.28) agar Donat di gendongan maupun di balik jeruji kandang ikut berubah warna!
+            var recolored: Image = _recolor_fur_region(im, skin_idx, rx0, ry0, 1.0, 1.0, 0.28, 0.24, false)
             frames.append(ImageTexture.create_from_image(recolored))
 
     GameState.sprite_cache[cache_key] = frames
@@ -201,7 +255,7 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
 
     return result
 
-static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: float, rx1: float, ry1: float, min_sat: float, min_val: float) -> Image:
+static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: float, rx1: float, ry1: float, min_sat: float, min_val: float, protect_salmon: bool) -> Image:
     var img: Image = src.duplicate()
     var w: int = img.get_width()
     var h: int = img.get_height()
@@ -209,6 +263,15 @@ static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: floa
     var y_start: int = int(float(h) * ry0)
     var x_end: int = int(float(w) * rx1)
     var y_end: int = int(float(h) * ry1)
+
+    # Hitung batas isi piksel asli agar pola Belang Tiga terkunci pada anatomi tubuh kucing (tidak geser antar frame!)
+    var urect: Rect2i = img.get_used_rect()
+    var bx0: float = maxf(float(x_start), float(urect.position.x))
+    var by0: float = maxf(float(y_start), float(urect.position.y))
+    var bx1: float = minf(float(x_end), float(urect.position.x + urect.size.x))
+    var by1: float = minf(float(y_end), float(urect.position.y + urect.size.y))
+    var bw: float = maxf(1.0, (bx1 - bx0) * (0.92 if protect_salmon else 1.0))
+    var bh: float = maxf(1.0, by1 - by0)
 
     for y in range(y_start, y_end):
         for x in range(x_start, x_end):
@@ -218,35 +281,45 @@ static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: floa
             var hue: float = c.h
             var sat: float = c.s
             var val: float = c.v
+            var nx: float = clampf((float(x) - bx0) / bw, 0.0, 1.0)
+            var ny: float = clampf((float(y) - by0) / bh, 0.0, 1.0)
 
-            var is_orange_fur: bool = (hue >= 0.032 and hue <= 0.130 and sat >= min_sat and val >= min_val)
+            # Lindungi ikan salmon merah di mulut Donat (jangan ikut berubah warna)
+            if protect_salmon and nx >= 0.56 and ny >= 0.30:
+                if (hue <= 0.030 or hue >= 0.92) and sat >= 0.45:
+                    continue
+
+            # Tangkap SEMUA bulu oranye termasuk belang oranye-kemerahan gelap (hue 0.012..0.145)
+            var is_orange_fur: bool = (hue >= 0.012 and hue <= 0.145 and sat >= min_sat and val >= min_val)
             if not is_orange_fur:
                 continue
 
             var nc: Color = c
             if skin_idx == 1:
-                nc = Color.from_hsv(0.070, sat * 0.52, val * 0.72, c.a)
+                # Moka Latte (coklat hangat seragam di semua frame)
+                nc = Color.from_hsv(0.072, sat * 0.50, val * 0.72, c.a)
             elif skin_idx == 2:
-                nc = Color.from_hsv(0.59, sat * 0.22, lerpf(val * 0.80, 0.78, 0.20), c.a)
+                # Abu Mochi (abu-abu kebiruan manis seragam di semua frame)
+                nc = Color.from_hsv(0.59, sat * 0.20, lerpf(val * 0.82, 0.80, 0.22), c.a)
             elif skin_idx == 3:
-                if val < 0.74:
-                    nc = Color.from_hsv(0.09, sat * 0.14, lerpf(val, 0.86, 0.52), c.a)
+                # Putih Salju (putih bersih dengan belang perak super lembut)
+                if val < 0.72:
+                    nc = Color.from_hsv(0.09, sat * 0.10, lerpf(val, 0.86, 0.58), c.a)
                 else:
-                    nc = Color.from_hsv(0.09, sat * 0.06, lerpf(val, 0.97, 0.78), c.a)
+                    nc = Color.from_hsv(0.09, sat * 0.05, lerpf(val, 0.97, 0.80), c.a)
             elif skin_idx == 4:
-                var nx: float = float(x - x_start) / maxf(1.0, float(x_end - x_start))
-                var ny: float = float(y - y_start) / maxf(1.0, float(y_end - y_start))
-                var patch: float = sin(nx * 8.5 + ny * 3.0) + cos(ny * 5.5 - nx * 4.2)
-                if ny > 0.68:
-                    nc = Color.from_hsv(0.09, sat * 0.08, lerpf(val, 0.96, 0.72), c.a)
-                elif patch > 0.72:
+                # Belang Tiga / Calico konsisten: tubuh putih bersih, bercak oranye di dahi/ekor, bercak hitam di punggung kiri!
+                var in_orange_patch: bool = (nx >= 0.56 and ny <= 0.44) or (nx <= 0.20 and ny <= 0.46)
+                var in_dark_patch: bool = (nx >= 0.21 and nx <= 0.48 and ny >= 0.16 and ny <= 0.58)
+                if in_orange_patch:
                     nc = c
-                elif patch < -0.78:
-                    nc = Color.from_hsv(0.06, sat * 0.24, val * 0.36, c.a)
+                elif in_dark_patch:
+                    nc = Color.from_hsv(0.06, sat * 0.26, val * 0.34, c.a)
                 else:
-                    nc = Color.from_hsv(0.09, sat * 0.07, lerpf(val, 0.96, 0.74), c.a)
+                    nc = Color.from_hsv(0.09, sat * 0.06, lerpf(val, 0.96, 0.78), c.a)
             elif skin_idx == 5:
-                nc = Color.from_hsv(0.945, sat * 0.56, minf(1.0, val * 1.06), c.a)
+                # Stroberi Pink (pink pastel seragam di semua frame)
+                nc = Color.from_hsv(0.945, sat * 0.54, minf(1.0, val * 1.05), c.a)
 
             img.set_pixel(x, y, nc)
     return img
@@ -262,7 +335,6 @@ static func _find_asset_path(base_name: String) -> String:
 static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> void:
     var w: int = img.get_width()
     var h: int = img.get_height()
-    # Ambil rata-rata 4 sudut agar tidak meleset jika ada noise JPEG!
     var bg: Color = (img.get_pixel(2, 2) + img.get_pixel(w - 3, 2) + img.get_pixel(2, h - 3) + img.get_pixel(w - 3, h - 3)) * 0.25
     var visited := PackedByteArray()
     visited.resize(w * h)
@@ -288,7 +360,6 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
             visited[right_i] = 1
             queue.append(right_i)
 
-    # Ambang batas ketat (0.018) agar TIDAK PERNAH memakan baju biru, mobil biru, atau outline gelap (anti bolong!)
     var thresh_sq: float = 0.018
     var head: int = 0
     while head < queue.size():
@@ -325,7 +396,6 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 visited[n4] = 1
                 queue.append(n4)
 
-    # Bersihkan HANYA kantong latar persis di sel yang ditandai (ambang super ketat 0.007 agar isi sprite aman!)
     if clear_inner_pockets:
         for y in range(h):
             for x in range(w):
@@ -338,7 +408,6 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 if (dr * dr + dg * dg + db * db) <= 0.007:
                     img.set_pixel(x, y, Color(0, 0, 0, 0))
 
-    # Pembersihan pinggiran tipis: HANYA hapus warna latar yang terang (v > 0.25) agar outline gelap tak pernah bolong!
     for y in range(1, h - 1):
         for x in range(1, w - 1):
             var c: Color = img.get_pixel(x, y)

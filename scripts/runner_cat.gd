@@ -162,23 +162,31 @@ func _draw() -> void:
     var rot: float = 0.0
     var target_h: float = 82.0
     var center_draw: bool = false
+    var pose_key: String = "idle"
+    var frame_idx: int = 0
 
     if is_captured:
         if is_dizzy and pose_frames.size() >= 5:
             tex = pose_frames[4]
             target_h = 92.0
+            pose_key = "dizzy"
         elif is_sulky and pose_frames.size() >= 6:
             tex = pose_frames[5]
             target_h = 82.0
+            pose_key = "sulky"
         elif pose_frames.size() >= 1:
             tex = pose_frames[0]
+            pose_key = "idle"
     elif is_steal_leaping:
         if carried_fish == "red" and run_salmon_frames.size() >= 6:
             tex = run_salmon_frames[4]
             target_h = 86.0
+            pose_key = "run_salmon"
+            frame_idx = 4
         elif pose_frames.size() >= 3:
             tex = pose_frames[2]
             target_h = 88.0
+            pose_key = "jump"
     elif is_rolling:
         if pose_frames.size() >= 4:
             tex = pose_frames[3]
@@ -187,26 +195,33 @@ func _draw() -> void:
             center_draw = true
     elif not is_grounded:
         if carried_fish == "red" and run_salmon_frames.size() >= 6:
-            tex = run_salmon_frames[4] if vel_y < 140.0 else run_salmon_frames[5]
+            frame_idx = 4 if vel_y < 140.0 else 5
+            tex = run_salmon_frames[frame_idx]
             target_h = 86.0
+            pose_key = "run_salmon"
         elif pose_frames.size() >= 3:
             tex = pose_frames[2]
             target_h = 86.0
+            pose_key = "jump"
         rot = clampf(vel_y * 0.00020, -0.14, 0.16)
     elif is_running_anim:
-        var fi: int = int(anim_frame_t) % 6
+        frame_idx = int(anim_frame_t) % 6
         if carried_fish == "red" and run_salmon_frames.size() >= 6:
-            tex = run_salmon_frames[fi]
+            tex = run_salmon_frames[frame_idx]
             target_h = 84.0
+            pose_key = "run_salmon"
         elif run_empty_frames.size() >= 6:
-            tex = run_empty_frames[fi]
+            tex = run_empty_frames[frame_idx]
             target_h = 84.0
+            pose_key = "run_empty"
         elif pose_frames.size() >= 2:
             tex = pose_frames[1 if carried_fish == "red" else 0]
+            pose_key = "idle"
     else:
         if pose_frames.size() >= 1:
             tex = pose_frames[0]
             target_h = 80.0
+            pose_key = "idle"
 
     if tex == null:
         return
@@ -221,8 +236,7 @@ func _draw() -> void:
         rect = Rect2(Vector2(-draw_w * 0.5, 4.0 - draw_h * 0.5), Vector2(draw_w, draw_h))
     draw_texture_rect(tex, rect, false)
 
-    # Pasang Aksesoris Donat yang sedang dipakai (sembunyikan hanya saat jadi bola guling)
     if not is_rolling and GameState.equipped_accessory >= 0:
-        SheetLoader.draw_accessory_on_cat(self, rect, GameState.equipped_accessory, acc_frames)
+        SheetLoader.draw_accessory_on_cat(self, rect, GameState.equipped_accessory, acc_frames, pose_key, frame_idx)
 
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
