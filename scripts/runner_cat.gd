@@ -1,6 +1,6 @@
 extends Node2D
 
-const AnimActors = preload("res://scripts/anim_actors.gd")
+const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
 var vel_y: float = 0.0
 var is_grounded: bool = true
@@ -18,14 +18,17 @@ var is_steal_leaping: bool = false
 var is_captured: bool = false
 var is_dizzy: bool = false
 var is_sulky: bool = false
-var is_being_carried: bool = false
 
-var run_phase: float = 0.0
+var anim_frame_t: float = 0.0
+var roll_angle: float = 0.0
 var dizzy_phase: float = 0.0
-var blink_timer: float = 2.4
-var is_blinking: bool = false
 var visual_scale := Vector2.ONE
 var dust_particles: CPUParticles2D
+
+var pose_frames: Array[Texture2D] = []
+var run_empty_frames: Array[Texture2D] = []
+var run_salmon_frames: Array[Texture2D] = []
+var cached_skin_idx: int = -1
 
 const GRAVITY := 1750.0
 const JUMP_FORCE := -685.0
@@ -33,6 +36,9 @@ const DOUBLE_JUMP_FORCE := -615.0
 
 func _ready() -> void:
     z_index = 6
+    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _refresh_skin_if_needed()
+
     dust_particles = CPUParticles2D.new()
     dust_particles.position = Vector2(-10, 28)
     dust_particles.emitting = false
@@ -48,6 +54,13 @@ func _ready() -> void:
     dust_particles.scale_amount_max = 9.0
     dust_particles.color = Color("#FFF0D9")
     add_child(dust_particles)
+
+func _refresh_skin_if_needed() -> void:
+    if cached_skin_idx != GameState.cat_skin_index:
+        cached_skin_idx = GameState.cat_skin_index
+        pose_frames = SheetLoader.load_donat_skin("donat_sheet", cached_skin_idx, false)
+        run_empty_frames = SheetLoader.load_donat_skin("donat_run_anim", cached_skin_idx, true)
+        run_salmon_frames = SheetLoader.load_donat_skin("donat_salmon_run_anim", cached_skin_idx, true)
 
 func set_carried_fish(kind: String) -> void:
     carried_fish = kind
@@ -66,15 +79,11 @@ func set_captured(state: bool) -> void:
 func set_dizzy(state: bool) -> void:
     is_dizzy = state
     if state:
-        visual_scale = Vector2(1.24, 0.80)
+        visual_scale = Vector2(1.20, 0.84)
     queue_redraw()
 
 func set_sulky(state: bool) -> void:
     is_sulky = state
-    queue_redraw()
-
-func set_being_carried(state: bool) -> void:
-    is_being_carried = state
     queue_redraw()
 
 func get_mouth_position() -> Vector2:
@@ -93,7 +102,7 @@ func try_jump() -> void:
     vel_y = JUMP_FORCE if jumps_left == 2 else DOUBLE_JUMP_FORCE
     jumps_left -= 1
     is_grounded = false
-    visual_scale = Vector2(0.84, 1.20)
+    visual_scale = Vector2(0.88, 1.15)
     dust_particles.restart()
     SoundManager.play_jump()
 
@@ -109,13 +118,13 @@ func try_roll(drop_down: bool = false) -> void:
             is_grounded = false
     if not is_grounded:
         vel_y = maxf(vel_y, 620.0)
-    visual_scale = Vector2(1.18, 0.82)
+    visual_scale = Vector2(1.14, 0.86)
     dust_particles.restart()
     SoundManager.play_disguise(true)
 
 func land_on(surface_y: float) -> void:
     if not is_grounded and vel_y > 160.0:
-        visual_scale = Vector2(1.20, 0.82)
+        visual_scale = Vector2(1.16, 0.86)
         dust_particles.restart()
     position.y = surface_y
     vel_y = 0.0
@@ -128,20 +137,12 @@ func get_hitbox() -> Rect2:
     return Rect2(position + Vector2(-24, -22), Vector2(48, 50))
 
 func _process(delta: float) -> void:
-    blink_timer -= delta
-    if blink_timer <= 0.0:
-        if is_blinking:
-            is_blinking = false
-            blink_timer = randf_range(2.0, 4.2)
-        else:
-            is_blinking = true
-            blink_timer = 0.13
+    _refresh_skin_if_needed()
 
     if is_dizzy:
         dizzy_phase += delta * 6.5
 
     if is_captured:
-        run_phase += delta * 10.0
         visual_scale = visual_scale.lerp(Vector2.ONE, 10.0 * delta)
         queue_redraw()
         return
@@ -150,6 +151,7 @@ func _process(delta: float) -> void:
         pass_through_timer = maxf(0.0, pass_through_timer - delta)
 
     if is_rolling:
+        roll_angle += delta * 13.0
         if keep_rolling or under_ceiling:
             roll_timer = maxf(roll_timer, 0.14)
         else:
@@ -157,57 +159,76 @@ func _process(delta: float) -> void:
             if roll_timer <= 0.0:
                 is_rolling = false
 
-    if is_running_anim or is_rolling:
-        run_phase += delta * (15.0 if is_grounded else 9.0)
-    else:
-        run_phase += delta * 3.2
+    if is_running_anim:
+        # 12 frame per detik untuk siklus lari 6-frame yang mulus seperti game pixel art asli!
+        anim_frame_t += delta * 12.0
 
-    var target_scale := Vector2(1.22, 0.78) if is_crouching_pounce else Vector2.ONE
+    var target_scale := Vector2(1.18, 0.82) if is_crouching_pounce else Vector2.ONE
     visual_scale = visual_scale.lerp(target_scale, 12.0 * delta)
     queue_redraw()
 
 func _draw() -> void:
-    if is_grounded and not is_captured and not is_steal_leaping:
-        draw_set_transform(Vector2(0, 29), 0.0, Vector2(1.5, 0.35))
-        draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.28))
-        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+    var tex: Texture2D = null
+    var rot: float = 0.0
+    var target_h: float = 82.0
+    var center_draw: bool = false
 
-    var st := "idle"
-    var rot := 0.0
     if is_captured:
-        if is_dizzy:
-            st = "dizzy"
-        elif is_sulky:
-            st = "sulky"
-        elif is_being_carried:
-            st = "carried"
+        if is_dizzy and pose_frames.size() >= 5:
+            tex = pose_frames[4]
+            target_h = 92.0
+        elif is_sulky and pose_frames.size() >= 6:
+            tex = pose_frames[5]
+            target_h = 82.0
+        elif pose_frames.size() >= 1:
+            tex = pose_frames[0]
     elif is_steal_leaping:
-        st = "jump"
-        rot = -0.14 if carried_fish == "none" else 0.10
+        if carried_fish == "red" and run_salmon_frames.size() >= 6:
+            tex = run_salmon_frames[4]
+            target_h = 86.0
+        elif pose_frames.size() >= 3:
+            tex = pose_frames[2]
+            target_h = 88.0
     elif is_rolling:
-        st = "roll"
+        if pose_frames.size() >= 4:
+            tex = pose_frames[3]
+            target_h = 60.0
+            rot = roll_angle
+            center_draw = true
     elif not is_grounded:
-        st = "jump"
-        rot = clampf(vel_y * 0.00032, -0.22, 0.24)
+        if carried_fish == "red" and run_salmon_frames.size() >= 6:
+            # Frame 4 = pose melompat merentang, Frame 5 = pose mendarat!
+            tex = run_salmon_frames[4] if vel_y < 140.0 else run_salmon_frames[5]
+            target_h = 86.0
+        elif pose_frames.size() >= 3:
+            tex = pose_frames[2]
+            target_h = 86.0
+        rot = clampf(vel_y * 0.00022, -0.16, 0.18)
     elif is_running_anim:
-        st = "run"
-    elif is_crouching_pounce:
-        st = "crouch"
+        var fi: int = int(anim_frame_t) % 6
+        if carried_fish == "red" and run_salmon_frames.size() >= 6:
+            tex = run_salmon_frames[fi]
+            target_h = 84.0
+        elif run_empty_frames.size() >= 6:
+            tex = run_empty_frames[fi]
+            target_h = 84.0
+        elif pose_frames.size() >= 2:
+            tex = pose_frames[1 if carried_fish == "red" else 0]
+    else:
+        if pose_frames.size() >= 1:
+            tex = pose_frames[0]
+            target_h = 80.0
 
-    var is_calico := (GameState.cat_skin_index == 4)
-    AnimActors.draw_donat(
-        self, Vector2.ZERO, visual_scale, rot, st, run_phase,
-        GameState.get_cat_palette(), carried_fish, is_blinking, 0.0, is_calico
-    )
+    if tex == null:
+        return
 
-    if is_dizzy:
-        var center := Vector2(8, -42)
-        draw_set_transform(center, 0.0, Vector2(1.4, 0.42))
-        draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 20, Color(1.0, 0.94, 0.55, 0.6), 2.5, true)
-        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-        for i in range(3):
-            var ang := dizzy_phase + float(i) * (TAU / 3.0)
-            var sp := center + Vector2(cos(ang) * 26.0, sin(ang) * 9.0)
-            draw_circle(sp, 6.0, Color("#24152E"))
-            draw_circle(sp, 4.2, Color("#FFE066"))
-            draw_circle(sp + Vector2(-1, -1), 1.6, Color.WHITE)
+    var aspect: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+    var draw_h: float = target_h
+    var draw_w: float = draw_h * aspect
+
+    draw_set_transform(Vector2(0, 6.0 if is_crouching_pounce else 0.0), rot, visual_scale)
+    var rect := Rect2(Vector2(-draw_w * 0.5, 32.0 - draw_h), Vector2(draw_w, draw_h))
+    if center_draw:
+        rect = Rect2(Vector2(-draw_w * 0.5, 4.0 - draw_h * 0.5), Vector2(draw_w, draw_h))
+    draw_texture_rect(tex, rect, false)
+    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
