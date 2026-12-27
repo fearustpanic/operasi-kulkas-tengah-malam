@@ -14,14 +14,6 @@ var rina_run: Array[Texture2D] = []
 var merchant_run: Array[Texture2D] = []
 var exchange_frames: Array[Texture2D] = []
 
-# 0 = Donat pusing di tanah, Kak Rina & Pak Pedagang berlari mendekat (BELUM pegang ikan!)
-# 1 = Frame 0: Kak Rina menggendong Donat (gigit Salmon), Pak Pedagang tangan kosong menunjuk marah
-# 2 = Frame 1: Adegan Pertukaran 1 ? Pak Pedagang menarik Ikan Salmon langsung dari mulut Donat!
-# 3 = Frame 2: Adegan Pertukaran 2 ? Pak Pedagang pegang Salmon & tawarkan Ikan Asin biru
-# 4 = Frame 3: Adegan Pertukaran 3 ? Pak Pedagang memasukkan Ikan Asin biru langsung ke mulut Donat!
-# 5 = Frame 4: Kak Rina memasukkan Donat (gigit Ikan Asin) ke kandang, Pak Pedagang senang
-# 6 = Frame 5: Donat terkunci di dalam kandang menggigit Ikan Asin, Kak Rina lega!
-# 7 = Selesai
 var stage: int = 0
 var hold_t: float = 0.0
 var anim_t: float = 0.0
@@ -38,7 +30,7 @@ func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     rina_run = SheetLoader.load_anim_sheet("rina_run_anim", 3, 2)
     merchant_run = SheetLoader.load_anim_sheet("pedagang_run_anim", 3, 2)
-    exchange_frames = SheetLoader.load_exchange_cutscene_skin(GameState.cat_skin_index)
+    exchange_frames = SheetLoader.load_exchange_cutscene()
 
 func start_sequence(start_x: float, target_cat: Node2D, ground_y: float) -> void:
     ground_y_ref = ground_y

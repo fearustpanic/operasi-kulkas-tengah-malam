@@ -11,7 +11,6 @@ var skip_title_once: bool = false
 var open_shop_once: bool = false
 var sprite_cache: Dictionary = {}
 
-var cat_skin_index: int = 0
 var equipped_accessory: int = -1
 var unlocked_accessories: Array[int] = []
 
@@ -24,70 +23,6 @@ var accessories: Array[Dictionary] = [
     {"name": "Mahkota Raja", "price": 500, "run_sheet": "donat_acc_5_run", "idle_idx": 5}
 ]
 
-# 6 warna kucing alami yang wajar di dunia nyata (tanpa warna pink!)
-var cat_skins: Array[Dictionary] = [
-    {
-        "name": "Oren Gembul",
-        "base": Color("#FF9408"),
-        "spot": Color("#C95B12"),
-        "stripe": Color("#E85D04"),
-        "belly": Color("#FFF8D6"),
-        "cheek": Color("#FF7B89"),
-        "nose": Color("#E06D7A"),
-        "under": Color("#8AB4F8")
-    },
-    {
-        "name": "Coklat Moka",
-        "base": Color("#B8845A"),
-        "spot": Color("#6B3E22"),
-        "stripe": Color("#8C5430"),
-        "belly": Color("#FFF5E6"),
-        "cheek": Color("#E88A8A"),
-        "nose": Color("#C96F6F"),
-        "under": Color("#9BAFC9")
-    },
-    {
-        "name": "Abu Mochi",
-        "base": Color("#9AA8BA"),
-        "spot": Color("#4E5B6E"),
-        "stripe": Color("#6F7E94"),
-        "belly": Color("#F4F7FA"),
-        "cheek": Color("#E698A6"),
-        "nose": Color("#D17D8E"),
-        "under": Color("#A9B5CC")
-    },
-    {
-        "name": "Putih Salju",
-        "base": Color("#F5EFE6"),
-        "spot": Color("#C2B8AD"),
-        "stripe": Color("#D9CFC3"),
-        "belly": Color("#FFFFFF"),
-        "cheek": Color("#F2A0AE"),
-        "nose": Color("#E38C9C"),
-        "under": Color("#B6C8DF")
-    },
-    {
-        "name": "Belang Tiga",
-        "base": Color("#FFF6E5"),
-        "spot": Color("#3A2529"),
-        "stripe": Color("#FF8C24"),
-        "belly": Color("#FFFFFF"),
-        "cheek": Color("#EB8D99"),
-        "nose": Color("#D97A88"),
-        "under": Color("#A5B6CC")
-    },
-    {
-        "name": "Hitam Tuxedo",
-        "base": Color("#343A40"),
-        "spot": Color("#1A1D21"),
-        "stripe": Color("#212529"),
-        "belly": Color("#FFF8EE"),
-        "cheek": Color("#D68A96"),
-        "nose": Color("#C27482"),
-        "under": Color("#5C6673")
-    }
-]
-
 func _ready() -> void:
     load_progress()
 
@@ -97,7 +32,6 @@ func load_progress() -> void:
         return
     total_points = int(cfg.get_value("player", "total_points", 0))
     best_distance = int(cfg.get_value("player", "best_distance", 0))
-    cat_skin_index = clampi(int(cfg.get_value("player", "cat_skin_index", 0)), 0, cat_skins.size() - 1)
     equipped_accessory = int(cfg.get_value("player", "equipped_accessory", -1))
     var saved_acc = cfg.get_value("player", "unlocked_accessories", [])
     unlocked_accessories.clear()
@@ -109,7 +43,6 @@ func save_progress() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("player", "total_points", total_points)
     cfg.set_value("player", "best_distance", best_distance)
-    cfg.set_value("player", "cat_skin_index", cat_skin_index)
     cfg.set_value("player", "equipped_accessory", equipped_accessory)
     cfg.set_value("player", "unlocked_accessories", unlocked_accessories)
     cfg.save(SAVE_PATH)
@@ -139,10 +72,6 @@ func equip_accessory(idx: int) -> void:
     if idx == -1 or is_accessory_unlocked(idx):
         equipped_accessory = idx
         save_progress()
-
-func get_cat_palette() -> Dictionary:
-    var idx: int = clampi(cat_skin_index, 0, cat_skins.size() - 1)
-    return cat_skins[idx]
 
 func get_level_title(lvl: int) -> String:
     if lvl == 1:

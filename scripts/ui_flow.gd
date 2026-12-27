@@ -5,7 +5,7 @@ signal mission_ready
 const PixelSprites = preload("res://scripts/pixel_sprites.gd")
 const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
-enum State { LOADING, TITLE, SETTINGS, SHOP, STORY, HIDDEN }
+enum State { LOADING, TITLE, SHOP, STORY, HIDDEN }
 
 var state: int = State.LOADING
 var anim_t: float = 0.0
@@ -26,14 +26,9 @@ var donat_acc_idle: Array[Texture2D] = []
 var items_sheet: Array[Texture2D] = []
 var menu_bg_tex: Texture2D = null
 var fish_tex: Dictionary = {}
-var cached_skin: int = -1
 
 var title_container: Control
 var title_points_lbl: Label
-
-var settings_container: Control
-var skin_name_lbl: Label
-var skin_buttons: Array[Button] = []
 
 var shop_container: Control
 var shop_points_lbl: Label
@@ -58,7 +53,9 @@ func _ready() -> void:
     fish_tex = PixelSprites.make_fish_textures()
     items_sheet = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
     menu_bg_tex = SheetLoader.load_single_texture("market_bg")
-    _refresh_cat_tex()
+    donat_poses = SheetLoader.load_sheet("donat_sheet", 3, 2)
+    donat_run = SheetLoader.load_anim_sheet("donat_run_anim", 3, 2)
+    donat_acc_idle = SheetLoader.load_sheet("donat_acc_idle_sheet", 3, 2)
 
     for i in range(26):
         stars.append(Vector3(randf_range(30.0, 1250.0), randf_range(12.0, 118.0), randf_range(0.0, TAU)))
@@ -70,7 +67,6 @@ func _ready() -> void:
     add_child(bg_art_node)
 
     _build_title_ui()
-    _build_settings_ui()
     _build_shop_ui()
     _build_story_ui()
     _build_toast_ui()
@@ -92,13 +88,6 @@ func _ready() -> void:
         _start_level_story()
     else:
         _enter_state(State.TITLE)
-
-func _refresh_cat_tex() -> void:
-    if cached_skin != GameState.cat_skin_index:
-        cached_skin = GameState.cat_skin_index
-        donat_poses = SheetLoader.load_donat_skin("donat_sheet", cached_skin, false)
-        donat_run = SheetLoader.load_donat_skin("donat_run_anim", cached_skin, true)
-        donat_acc_idle = SheetLoader.load_donat_skin("donat_acc_idle_sheet", cached_skin, false)
 
 func _get_cat_portrait_tex(acc_idx: int) -> Texture2D:
     if acc_idx >= 0 and acc_idx < donat_acc_idle.size():
@@ -175,8 +164,8 @@ func _build_title_ui() -> void:
 
     var start_btn := Button.new()
     start_btn.text = "MULAI MAIN"
-    start_btn.position = Vector2(220, 526)
-    start_btn.size = Vector2(260, 72)
+    start_btn.position = Vector2(340, 526)
+    start_btn.size = Vector2(280, 72)
     _style_button(start_btn, Color("#FF9408"), Color("#FFB03B"), Color("#200B38"), Color("#200B38"), 23)
     start_btn.pressed.connect(func():
         SoundManager.play_mount()
@@ -186,8 +175,8 @@ func _build_title_ui() -> void:
 
     var shop_btn := Button.new()
     shop_btn.text = "TOKO AKSESORIS"
-    shop_btn.position = Vector2(510, 526)
-    shop_btn.size = Vector2(260, 72)
+    shop_btn.position = Vector2(660, 526)
+    shop_btn.size = Vector2(280, 72)
     _style_button(shop_btn, Color("#FFE066"), Color("#FFF099"), Color("#200B38"), Color("#200B38"), 21)
     shop_btn.pressed.connect(func():
         SoundManager.play_tick()
@@ -195,81 +184,6 @@ func _build_title_ui() -> void:
         _enter_state(State.SHOP)
     )
     title_container.add_child(shop_btn)
-
-    var set_btn := Button.new()
-    set_btn.text = "SETTING WARNA"
-    set_btn.position = Vector2(800, 526)
-    set_btn.size = Vector2(260, 72)
-    _style_button(set_btn, Color("#8AB4F8"), Color("#B8D4FF"), Color("#200B38"), Color("#200B38"), 21)
-    set_btn.pressed.connect(func():
-        SoundManager.play_tick()
-        _refresh_settings_ui()
-        _enter_state(State.SETTINGS)
-    )
-    title_container.add_child(set_btn)
-
-func _build_settings_ui() -> void:
-    settings_container = Control.new()
-    settings_container.size = Vector2(1280, 720)
-    add_child(settings_container)
-
-    var card := Panel.new()
-    card.position = Vector2(240, 92)
-    card.size = Vector2(800, 538)
-    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 16, 5))
-    settings_container.add_child(card)
-
-    var hdr := Label.new()
-    hdr.text = "SETTING WARNA KUCING DONAT"
-    hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hdr.position = Vector2(50, 24)
-    hdr.size = Vector2(700, 44)
-    hdr.add_theme_font_size_override("font_size", 28)
-    hdr.add_theme_color_override("font_color", Color("#200B38"))
-    card.add_child(hdr)
-
-    skin_name_lbl = Label.new()
-    skin_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    skin_name_lbl.position = Vector2(150, 266)
-    skin_name_lbl.size = Vector2(500, 36)
-    skin_name_lbl.add_theme_font_size_override("font_size", 22)
-    skin_name_lbl.add_theme_color_override("font_color", Color("#D62246"))
-    card.add_child(skin_name_lbl)
-
-    skin_buttons.clear()
-    for i in range(GameState.cat_skins.size()):
-        var sk: Dictionary = GameState.cat_skins[i]
-        var col_i: int = i % 3
-        var row_i: int = i / 3
-        var btn := Button.new()
-        btn.text = str(sk["name"])
-        btn.position = Vector2(70 + col_i * 228, 316 + row_i * 64)
-        btn.size = Vector2(206, 50)
-        var base_c: Color = sk["base"]
-        var spot_c: Color = sk["spot"]
-        var font_c: Color = Color("#FFF8EE") if base_c.get_luminance() < 0.32 else Color("#200B38")
-        _style_button(btn, base_c, base_c.lightened(0.12), spot_c, font_c, 17)
-        var captured_idx: int = i
-        btn.pressed.connect(func():
-            GameState.cat_skin_index = captured_idx
-            GameState.save_progress()
-            _refresh_cat_tex()
-            SoundManager.play_meow()
-            _refresh_settings_ui()
-        )
-        card.add_child(btn)
-        skin_buttons.append(btn)
-
-    var done_btn := Button.new()
-    done_btn.text = "SIMPAN & KEMBALI"
-    done_btn.position = Vector2(250, 456)
-    done_btn.size = Vector2(300, 58)
-    _style_button(done_btn, Color("#69DB7C"), Color("#8CE99A"), Color("#200B38"), Color("#200B38"), 20)
-    done_btn.pressed.connect(func():
-        SoundManager.play_mount()
-        _enter_state(State.TITLE)
-    )
-    card.add_child(done_btn)
 
 func _build_shop_ui() -> void:
     shop_container = Control.new()
@@ -398,18 +312,6 @@ func _on_shop_action_pressed() -> void:
             SoundManager.play_hurt()
     _refresh_shop_ui()
 
-func _refresh_settings_ui() -> void:
-    _refresh_cat_tex()
-    var pal: Dictionary = GameState.get_cat_palette()
-    skin_name_lbl.text = "Pilihan Aktif: %s" % str(pal["name"])
-    for i in range(skin_buttons.size()):
-        var sk: Dictionary = GameState.cat_skins[i]
-        var base_c: Color = sk["base"]
-        var border_c: Color = Color("#D62246") if i == GameState.cat_skin_index else sk["spot"]
-        var bw: int = 5 if i == GameState.cat_skin_index else 3
-        skin_buttons[i].add_theme_stylebox_override("normal", _make_style(base_c, border_c, 10, bw))
-    fg_art_node.queue_redraw()
-
 func _build_story_ui() -> void:
     story_container = Control.new()
     story_container.size = Vector2(1280, 720)
@@ -503,7 +405,6 @@ func show_temp_instruction(msg: String, duration: float = 3.0) -> void:
 func _enter_state(new_state: int) -> void:
     state = new_state
     title_container.visible = (state == State.TITLE)
-    settings_container.visible = (state == State.SETTINGS)
     shop_container.visible = (state == State.SHOP)
     story_container.visible = (state == State.STORY)
     bg_art_node.visible = (state != State.HIDDEN)
@@ -549,7 +450,6 @@ func _on_story_next() -> void:
 
 func _process(delta: float) -> void:
     anim_t += delta
-    _refresh_cat_tex()
 
     if state == State.LOADING:
         load_progress = minf(1.0, load_progress + delta * 0.42)
@@ -558,7 +458,7 @@ func _process(delta: float) -> void:
         if load_progress >= 1.0:
             GameState.loading_done = true
             _enter_state(State.TITLE)
-    elif state == State.TITLE or state == State.SETTINGS or state == State.SHOP:
+    elif state == State.TITLE or state == State.SHOP:
         bg_art_node.queue_redraw()
         fg_art_node.queue_redraw()
     elif state == State.STORY:
@@ -580,7 +480,7 @@ func _on_bg_draw() -> void:
         return
     if menu_bg_tex != null:
         bg_art_node.draw_texture_rect(menu_bg_tex, Rect2(Vector2.ZERO, Vector2(1280, 720)), false, Color("#6A84B8"))
-        var dim_a: float = 0.64 if (state == State.SETTINGS or state == State.SHOP) else 0.46
+        var dim_a: float = 0.64 if state == State.SHOP else 0.46
         bg_art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.06, 0.09, 0.20, dim_a), true)
     else:
         bg_art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color("#14284B"), true)
@@ -630,19 +530,7 @@ func _on_fg_draw() -> void:
         var b_asp: float = float(b_tex.get_width()) / maxf(1.0, float(b_tex.get_height()))
         fg_art_node.draw_texture_rect(b_tex, Rect2(Vector2(398, 352 + cos(anim_t * 3.8) * 7.0), Vector2(36.0 * b_asp, 36.0)), false)
 
-    elif state == State.SETTINGS:
-        var center := Vector2(640, 262)
-        fg_art_node.draw_circle(center, 78.0, Color("#200B38"))
-        fg_art_node.draw_circle(center, 73.0, Color("#2D6A9F"))
-        var d_tex: Texture2D = _get_cat_portrait_tex(GameState.equipped_accessory) if GameState.equipped_accessory >= 0 else (donat_run[fi] if donat_run.size() >= 6 else _get_cat_portrait_tex(-1))
-        if d_tex != null:
-            var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 104.0 if GameState.equipped_accessory >= 0 else 92.0
-            var dw: float = dh * asp
-            fg_art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 4.0), Vector2(dw, dh)), false)
-
     elif state == State.SHOP:
-        # 100% preview 1 gambar utuh dengan aksesoris menyatu!
         var center := Vector2(640, 226)
         fg_art_node.draw_circle(center, 86.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 80.0, Color("#2D6A9F"))

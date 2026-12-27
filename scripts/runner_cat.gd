@@ -28,7 +28,6 @@ var run_empty_frames: Array[Texture2D] = []
 var run_salmon_frames: Array[Texture2D] = []
 var acc_idle_frames: Array[Texture2D] = []
 var acc_salmon_run_frames: Array[Texture2D] = []
-var cached_skin_idx: int = -1
 var cached_acc_idx: int = -99
 
 const GRAVITY := 1750.0
@@ -38,7 +37,11 @@ const DOUBLE_JUMP_FORCE := -615.0
 func _ready() -> void:
     z_index = 6
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    _refresh_skin_if_needed()
+    pose_frames = SheetLoader.load_sheet("donat_sheet", 3, 2)
+    run_empty_frames = SheetLoader.load_anim_sheet("donat_run_anim", 3, 2)
+    run_salmon_frames = SheetLoader.load_anim_sheet("donat_salmon_run_anim", 3, 2)
+    acc_idle_frames = SheetLoader.load_sheet("donat_acc_idle_sheet", 3, 2)
+    _refresh_accessory_if_needed()
 
     dust_particles = CPUParticles2D.new()
     dust_particles.position = Vector2(-10, 28)
@@ -56,17 +59,12 @@ func _ready() -> void:
     dust_particles.color = Color("#FFF0D9")
     add_child(dust_particles)
 
-func _refresh_skin_if_needed() -> void:
-    if cached_skin_idx != GameState.cat_skin_index or cached_acc_idx != GameState.equipped_accessory:
-        cached_skin_idx = GameState.cat_skin_index
+func _refresh_accessory_if_needed() -> void:
+    if cached_acc_idx != GameState.equipped_accessory:
         cached_acc_idx = GameState.equipped_accessory
-        pose_frames = SheetLoader.load_donat_skin("donat_sheet", cached_skin_idx, false)
-        run_empty_frames = SheetLoader.load_donat_skin("donat_run_anim", cached_skin_idx, true)
-        run_salmon_frames = SheetLoader.load_donat_skin("donat_salmon_run_anim", cached_skin_idx, true)
-        acc_idle_frames = SheetLoader.load_donat_skin("donat_acc_idle_sheet", cached_skin_idx, false)
         if cached_acc_idx >= 0 and cached_acc_idx < GameState.accessories.size():
             var sheet_name: String = str(GameState.accessories[cached_acc_idx]["run_sheet"])
-            acc_salmon_run_frames = SheetLoader.load_donat_skin(sheet_name, cached_skin_idx, true, cached_acc_idx)
+            acc_salmon_run_frames = SheetLoader.load_anim_sheet(sheet_name, 3, 2)
         else:
             acc_salmon_run_frames = []
 
@@ -140,7 +138,7 @@ func get_hitbox() -> Rect2:
     return Rect2(position + Vector2(-24, -22), Vector2(48, 50))
 
 func _process(delta: float) -> void:
-    _refresh_skin_if_needed()
+    _refresh_accessory_if_needed()
 
     if is_captured:
         visual_scale = Vector2.ONE
