@@ -16,47 +16,45 @@ var equipped_accessory: int = -1
 var unlocked_accessories: Array[int] = []
 
 var accessories: Array[Dictionary] = [
-    {"name": "Pita Polkadot", "price": 50, "slot": "head", "scale": 0.24, "dx": -0.05, "dy": 0.04, "anchor_bottom": true},
-    {"name": "Topi Jerami", "price": 100, "slot": "head", "scale": 0.32, "dx": 0.00, "dy": 0.10, "anchor_bottom": true},
-    {"name": "Kacamata Keren", "price": 150, "slot": "eyes", "scale": 0.20, "dx": 0.01, "dy": 0.00, "anchor_bottom": false},
-    {"name": "Syal Rajut", "price": 200, "slot": "neck", "scale": 0.34, "dx": -0.01, "dy": 0.02, "anchor_bottom": false},
-    {"name": "Topi Koki", "price": 300, "slot": "head", "scale": 0.32, "dx": -0.01, "dy": 0.07, "anchor_bottom": true},
-    {"name": "Mahkota Raja", "price": 500, "slot": "head", "scale": 0.25, "dx": 0.00, "dy": 0.06, "anchor_bottom": true}
+    {"name": "Pita Polkadot", "price": 50, "run_sheet": "donat_acc_0_run", "idle_idx": 0},
+    {"name": "Topi Jerami", "price": 100, "run_sheet": "donat_acc_1_run", "idle_idx": 1},
+    {"name": "Kacamata Keren", "price": 150, "run_sheet": "donat_acc_2_run", "idle_idx": 2},
+    {"name": "Syal Rajut", "price": 200, "run_sheet": "donat_acc_3_run", "idle_idx": 3},
+    {"name": "Topi Koki", "price": 300, "run_sheet": "donat_acc_4_run", "idle_idx": 4},
+    {"name": "Mahkota Raja", "price": 500, "run_sheet": "donat_acc_5_run", "idle_idx": 5}
 ]
 
+# 6 warna kucing alami yang wajar di dunia nyata (tanpa warna pink!)
 var cat_skins: Array[Dictionary] = [
     {
         "name": "Oren Gembul",
         "base": Color("#FF9408"),
-        "spot": Color("#D62246"),
+        "spot": Color("#C95B12"),
         "stripe": Color("#E85D04"),
         "belly": Color("#FFF8D6"),
-        "cheek": Color("#FF3B7F"),
-        "nose": Color("#FF3B7F"),
-        "under": Color("#8AB4F8"),
-        "tint": Color("#FFFFFF")
+        "cheek": Color("#FF7B89"),
+        "nose": Color("#E06D7A"),
+        "under": Color("#8AB4F8")
     },
     {
-        "name": "Moka Latte",
-        "base": Color("#D49B6A"),
-        "spot": Color("#7F4324"),
-        "stripe": Color("#A86438"),
-        "belly": Color("#FFF6E8"),
-        "cheek": Color("#FF758F"),
-        "nose": Color("#E05A76"),
-        "under": Color("#A3B8D9"),
-        "tint": Color("#DEC4B0")
+        "name": "Coklat Moka",
+        "base": Color("#B8845A"),
+        "spot": Color("#6B3E22"),
+        "stripe": Color("#8C5430"),
+        "belly": Color("#FFF5E6"),
+        "cheek": Color("#E88A8A"),
+        "nose": Color("#C96F6F"),
+        "under": Color("#9BAFC9")
     },
     {
         "name": "Abu Mochi",
-        "base": Color("#9FB1C7"),
-        "spot": Color("#4C5C78"),
-        "stripe": Color("#6F83A0"),
-        "belly": Color("#F5F9FF"),
-        "cheek": Color("#FF70A6"),
-        "nose": Color("#FF70A6"),
-        "under": Color("#B8B8F3"),
-        "tint": Color("#C2D2E8")
+        "base": Color("#9AA8BA"),
+        "spot": Color("#4E5B6E"),
+        "stripe": Color("#6F7E94"),
+        "belly": Color("#F4F7FA"),
+        "cheek": Color("#E698A6"),
+        "nose": Color("#D17D8E"),
+        "under": Color("#A9B5CC")
     },
     {
         "name": "Putih Salju",
@@ -64,10 +62,9 @@ var cat_skins: Array[Dictionary] = [
         "spot": Color("#C2B8AD"),
         "stripe": Color("#D9CFC3"),
         "belly": Color("#FFFFFF"),
-        "cheek": Color("#FF85A1"),
-        "nose": Color("#FF85A1"),
-        "under": Color("#A5C8FF"),
-        "tint": Color("#FFF8F0")
+        "cheek": Color("#F2A0AE"),
+        "nose": Color("#E38C9C"),
+        "under": Color("#B6C8DF")
     },
     {
         "name": "Belang Tiga",
@@ -75,21 +72,19 @@ var cat_skins: Array[Dictionary] = [
         "spot": Color("#3A2529"),
         "stripe": Color("#FF8C24"),
         "belly": Color("#FFFFFF"),
-        "cheek": Color("#FF5C8A"),
-        "nose": Color("#FF5C8A"),
-        "under": Color("#9AB8F5"),
-        "tint": Color("#FFE8C8")
+        "cheek": Color("#EB8D99"),
+        "nose": Color("#D97A88"),
+        "under": Color("#A5B6CC")
     },
     {
-        "name": "Stroberi Pink",
-        "base": Color("#FF9EBB"),
-        "spot": Color("#D6336C"),
-        "stripe": Color("#F06595"),
-        "belly": Color("#FFF0F6"),
-        "cheek": Color("#FF2A6D"),
-        "nose": Color("#FF2A6D"),
-        "under": Color("#B197FC"),
-        "tint": Color("#FFC2D9")
+        "name": "Hitam Tuxedo",
+        "base": Color("#343A40"),
+        "spot": Color("#1A1D21"),
+        "stripe": Color("#212529"),
+        "belly": Color("#FFF8EE"),
+        "cheek": Color("#D68A96"),
+        "nose": Color("#C27482"),
+        "under": Color("#5C6673")
     }
 ]
 
@@ -102,7 +97,7 @@ func load_progress() -> void:
         return
     total_points = int(cfg.get_value("player", "total_points", 0))
     best_distance = int(cfg.get_value("player", "best_distance", 0))
-    cat_skin_index = int(cfg.get_value("player", "cat_skin_index", 0))
+    cat_skin_index = clampi(int(cfg.get_value("player", "cat_skin_index", 0)), 0, cat_skins.size() - 1)
     equipped_accessory = int(cfg.get_value("player", "equipped_accessory", -1))
     var saved_acc = cfg.get_value("player", "unlocked_accessories", [])
     unlocked_accessories.clear()

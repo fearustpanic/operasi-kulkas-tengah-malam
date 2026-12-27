@@ -24,7 +24,7 @@ static func load_sheet(base_name: String, cols: int = 3, rows: int = 2, inner_cl
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
-    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, inner_clear_cells, crop_top_ratios, false)
+    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, inner_clear_cells, crop_top_ratios, false, 210)
     var frames: Array[Texture2D] = []
     for im in images:
         frames.append(ImageTexture.create_from_image(im))
@@ -37,7 +37,7 @@ static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2) -> 
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
-    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, [], {}, true)
+    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, [], {}, true, 210)
     var frames: Array[Texture2D] = []
     for im in images:
         frames.append(ImageTexture.create_from_image(im))
@@ -45,74 +45,8 @@ static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2) -> 
     GameState.sprite_cache[cache_key] = frames
     return frames
 
-static func load_accessories() -> Array[Texture2D]:
-    return load_sheet("accessories_sheet", 3, 2, [2, 3], {})
-
-static func _get_pose_anchor(pose_key: String, frame_idx: int, slot: String) -> Vector2:
-    var fi: int = clampi(frame_idx, 0, 5)
-    if pose_key == "run_empty":
-        var head_pts := [Vector2(0.74, 0.25), Vector2(0.75, 0.28), Vector2(0.75, 0.25), Vector2(0.74, 0.26), Vector2(0.74, 0.22), Vector2(0.75, 0.28)]
-        var eye_pts := [Vector2(0.79, 0.41), Vector2(0.80, 0.44), Vector2(0.80, 0.41), Vector2(0.79, 0.42), Vector2(0.79, 0.38), Vector2(0.80, 0.44)]
-        var neck_pts := [Vector2(0.73, 0.58), Vector2(0.73, 0.60), Vector2(0.73, 0.58), Vector2(0.73, 0.59), Vector2(0.72, 0.55), Vector2(0.73, 0.60)]
-        if slot == "eyes":
-            return eye_pts[fi]
-        elif slot == "neck":
-            return neck_pts[fi]
-        return head_pts[fi]
-    elif pose_key == "run_salmon":
-        var head_pts := [Vector2(0.69, 0.22), Vector2(0.71, 0.25), Vector2(0.72, 0.22), Vector2(0.69, 0.23), Vector2(0.69, 0.20), Vector2(0.71, 0.25)]
-        var eye_pts := [Vector2(0.74, 0.37), Vector2(0.76, 0.40), Vector2(0.76, 0.37), Vector2(0.74, 0.38), Vector2(0.73, 0.35), Vector2(0.76, 0.40)]
-        var neck_pts := [Vector2(0.68, 0.55), Vector2(0.69, 0.57), Vector2(0.70, 0.54), Vector2(0.68, 0.56), Vector2(0.68, 0.53), Vector2(0.69, 0.57)]
-        if slot == "eyes":
-            return eye_pts[fi]
-        elif slot == "neck":
-            return neck_pts[fi]
-        return head_pts[fi]
-    elif pose_key == "jump":
-        if slot == "eyes":
-            return Vector2(0.61, 0.36)
-        elif slot == "neck":
-            return Vector2(0.57, 0.52)
-        return Vector2(0.56, 0.22)
-    elif pose_key == "dizzy":
-        if slot == "eyes":
-            return Vector2(0.57, 0.49)
-        elif slot == "neck":
-            return Vector2(0.55, 0.62)
-        return Vector2(0.54, 0.36)
-    elif pose_key == "sulky":
-        if slot == "eyes":
-            return Vector2(0.65, 0.34)
-        elif slot == "neck":
-            return Vector2(0.61, 0.54)
-        return Vector2(0.60, 0.16)
-
-    # Default: pose "idle" (donat_sheet[0])
-    if slot == "eyes":
-        return Vector2(0.76, 0.36)
-    elif slot == "neck":
-        return Vector2(0.71, 0.56)
-    return Vector2(0.70, 0.17)
-
-static func draw_accessory_on_cat(canvas: Node2D, cat_rect: Rect2, acc_idx: int, acc_frames: Array[Texture2D], pose_key: String = "idle", frame_idx: int = 0) -> void:
-    if acc_idx < 0 or acc_idx >= GameState.accessories.size() or acc_idx >= acc_frames.size():
-        return
-    var info: Dictionary = GameState.accessories[acc_idx]
-    var tex: Texture2D = acc_frames[acc_idx]
-    var asp: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
-    var ah: float = cat_rect.size.y * float(info["scale"])
-    var aw: float = ah * asp
-    var slot: String = str(info["slot"])
-    var anchor: Vector2 = _get_pose_anchor(pose_key, frame_idx, slot)
-    var px: float = cat_rect.position.x + cat_rect.size.x * (anchor.x + float(info["dx"]))
-    var py: float = cat_rect.position.y + cat_rect.size.y * (anchor.y + float(info["dy"]))
-
-    # Topi, pita, & mahkota memakai titik tumpu BAWAH-TENGAH agar menempel pas di kulit kepala (tidak melayang!)
-    var draw_top: float = (py - ah) if bool(info["anchor_bottom"]) else (py - ah * 0.5)
-    canvas.draw_texture_rect(tex, Rect2(Vector2(px - aw * 0.5, draw_top), Vector2(aw, ah)), false)
-
-static func load_donat_skin(base_name: String, skin_idx: int, is_anim: bool = false) -> Array[Texture2D]:
-    var cache_key := "donat_%s_skin_%d" % [base_name, skin_idx]
+static func load_donat_skin(base_name: String, skin_idx: int, is_anim: bool = false, protect_hat_acc: int = -1) -> Array[Texture2D]:
+    var cache_key := "donat_%s_skin_%d_hat_%d" % [base_name, skin_idx, protect_hat_acc]
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
@@ -121,7 +55,7 @@ static func load_donat_skin(base_name: String, skin_idx: int, is_anim: bool = fa
     if GameState.sprite_cache.has(raw_key):
         base_images = GameState.sprite_cache[raw_key]
     else:
-        base_images = _extract_sheet_images(base_name, 3, 2, [], {}, is_anim)
+        base_images = _extract_sheet_images(base_name, 3, 2, [], {}, is_anim, 210)
         GameState.sprite_cache[raw_key] = base_images
 
     var frames: Array[Texture2D] = []
@@ -130,53 +64,65 @@ static func load_donat_skin(base_name: String, skin_idx: int, is_anim: bool = fa
         if skin_idx == 0:
             frames.append(ImageTexture.create_from_image(im))
         else:
-            var protect_salmon: bool = (base_name == "donat_salmon_run_anim") or (base_name == "donat_sheet" and (i == 1 or i == 2))
-            var recolored: Image = _recolor_fur_region(im, skin_idx, 0.0, 0.0, 1.0, 1.0, 0.20, 0.22, protect_salmon)
+            var protect_salmon: bool = (base_name == "donat_salmon_run_anim") or base_name.begins_with("donat_acc_") and base_name.ends_with("_run") or (base_name == "donat_sheet" and (i == 1 or i == 2))
+            var prot_top_y: float = 0.0
+            if base_name == "donat_acc_idle_sheet":
+                if i == 1:
+                    prot_top_y = 0.25 # Topi Jerami
+                elif i == 5:
+                    prot_top_y = 0.22 # Mahkota Raja
+            elif protect_hat_acc == 1:
+                prot_top_y = 0.24
+            elif protect_hat_acc == 5:
+                prot_top_y = 0.21
+            var recolored: Image = _recolor_fur_region(im, skin_idx, 0.0, 0.0, 1.0, 1.0, 0.20, 0.22, protect_salmon, prot_top_y)
             frames.append(ImageTexture.create_from_image(recolored))
 
     GameState.sprite_cache[cache_key] = frames
     return frames
 
-static func load_rina_with_cat_skin(skin_idx: int) -> Array[Texture2D]:
-    var cache_key := "rina_skin_%d" % skin_idx
+static func load_exchange_cutscene_skin(skin_idx: int) -> Array[Texture2D]:
+    var cache_key := "exchange_cutscene_skin_%d" % skin_idx
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
+    var raw_key := "raw_exchange_cutscene_sheet"
     var base_images: Array[Image] = []
-    if GameState.sprite_cache.has("rina_base_images"):
-        base_images = GameState.sprite_cache["rina_base_images"]
+    if GameState.sprite_cache.has(raw_key):
+        base_images = GameState.sprite_cache[raw_key]
     else:
-        base_images = _extract_sheet_images("rina_sheet", 3, 2, [], {}, false)
-        GameState.sprite_cache["rina_base_images"] = base_images
+        # Resolusi lebih tinggi (360px) & bersihkan kantong hijau di dalam jeruji kandang di semua sel!
+        base_images = _extract_sheet_images("exchange_cutscene_sheet", 3, 2, [0, 1, 2, 3, 4, 5], {}, true, 360)
+        GameState.sprite_cache[raw_key] = base_images
 
     var frames: Array[Texture2D] = []
     for i in range(base_images.size()):
         var im: Image = base_images[i]
-        if skin_idx == 0 or i < 2:
+        if skin_idx == 0:
             frames.append(ImageTexture.create_from_image(im))
         else:
-            var rx0: float = 0.22
-            var ry0: float = 0.44
-            if i == 2:
-                rx0 = 0.30
-                ry0 = 0.56
-            elif i == 3:
-                rx0 = 0.34
+            # Batasi area pewarnaan bulu khusus pada zona tubuh Donat di tiap adegan pertukaran
+            var rx0: float = 0.18
+            var rx1: float = 0.48
+            var ry0: float = 0.28
+            var ry1: float = 0.85
+            if i == 4:
+                rx0 = 0.18
+                rx1 = 0.50
                 ry0 = 0.40
-            elif i == 4:
-                rx0 = 0.14
-                ry0 = 0.44
+                ry1 = 0.92
             elif i == 5:
-                rx0 = 0.42
-                ry0 = 0.52
-            # Ambang saturasi lebih peka (0.28) agar Donat di gendongan maupun di balik jeruji kandang ikut berubah warna!
-            var recolored: Image = _recolor_fur_region(im, skin_idx, rx0, ry0, 1.0, 1.0, 0.28, 0.24, false)
+                rx0 = 0.34
+                rx1 = 0.68
+                ry0 = 0.56
+                ry1 = 0.96
+            var recolored: Image = _recolor_fur_region(im, skin_idx, rx0, ry0, rx1, ry1, 0.36, 0.34, true, 0.0)
             frames.append(ImageTexture.create_from_image(recolored))
 
     GameState.sprite_cache[cache_key] = frames
     return frames
 
-static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner_clear_cells: Array, crop_top_ratios: Dictionary, uniform_anim_bounds: bool) -> Array[Image]:
+static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner_clear_cells: Array, crop_top_ratios: Dictionary, uniform_anim_bounds: bool, target_cell_w: int) -> Array[Image]:
     var result: Array[Image] = []
     var found_path: String = _find_asset_path(base_name)
     if found_path == "":
@@ -207,8 +153,8 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
     for r in range(rows):
         for c in range(cols):
             var cell := src_img.get_region(Rect2i(c * cw, r * ch, cw, ch))
-            var target_w: int = 210
-            var target_h: int = maxi(1, int(round(210.0 * float(ch) / float(cw))))
+            var target_w: int = target_cell_w
+            var target_h: int = maxi(1, int(round(float(target_w) * float(ch) / float(cw))))
             cell.resize(target_w, target_h, Image.INTERPOLATE_NEAREST)
             var clear_inner: bool = inner_clear_cells.has(cell_idx)
             _strip_outer_background(cell, clear_inner)
@@ -255,7 +201,7 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
 
     return result
 
-static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: float, rx1: float, ry1: float, min_sat: float, min_val: float, protect_salmon: bool) -> Image:
+static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: float, rx1: float, ry1: float, min_sat: float, min_val: float, protect_salmon: bool, protect_hat_top: float) -> Image:
     var img: Image = src.duplicate()
     var w: int = img.get_width()
     var h: int = img.get_height()
@@ -264,7 +210,6 @@ static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: floa
     var x_end: int = int(float(w) * rx1)
     var y_end: int = int(float(h) * ry1)
 
-    # Hitung batas isi piksel asli agar pola Belang Tiga terkunci pada anatomi tubuh kucing (tidak geser antar frame!)
     var urect: Rect2i = img.get_used_rect()
     var bx0: float = maxf(float(x_start), float(urect.position.x))
     var by0: float = maxf(float(y_start), float(urect.position.y))
@@ -284,31 +229,34 @@ static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: floa
             var nx: float = clampf((float(x) - bx0) / bw, 0.0, 1.0)
             var ny: float = clampf((float(y) - by0) / bh, 0.0, 1.0)
 
-            # Lindungi ikan salmon merah di mulut Donat (jangan ikut berubah warna)
-            if protect_salmon and nx >= 0.56 and ny >= 0.30:
-                if (hue <= 0.030 or hue >= 0.92) and sat >= 0.45:
+            # Lindungi Topi Jerami & Mahkota Raja di puncak kepala agar tetap kuning/emas!
+            if protect_hat_top > 0.0 and ny < protect_hat_top and nx > 0.42:
+                continue
+
+            # Lindungi Ikan Salmon merah di mulut Donat
+            if protect_salmon and nx >= 0.52 and ny >= 0.28:
+                if (hue <= 0.028 or hue >= 0.92) and sat >= 0.42:
                     continue
 
-            # Tangkap SEMUA bulu oranye termasuk belang oranye-kemerahan gelap (hue 0.012..0.145)
-            var is_orange_fur: bool = (hue >= 0.012 and hue <= 0.145 and sat >= min_sat and val >= min_val)
+            var is_orange_fur: bool = (hue >= 0.022 and hue <= 0.135 and sat >= min_sat and val >= min_val)
             if not is_orange_fur:
                 continue
 
             var nc: Color = c
             if skin_idx == 1:
-                # Moka Latte (coklat hangat seragam di semua frame)
+                # Coklat Moka
                 nc = Color.from_hsv(0.072, sat * 0.50, val * 0.72, c.a)
             elif skin_idx == 2:
-                # Abu Mochi (abu-abu kebiruan manis seragam di semua frame)
+                # Abu Mochi
                 nc = Color.from_hsv(0.59, sat * 0.20, lerpf(val * 0.82, 0.80, 0.22), c.a)
             elif skin_idx == 3:
-                # Putih Salju (putih bersih dengan belang perak super lembut)
+                # Putih Salju
                 if val < 0.72:
                     nc = Color.from_hsv(0.09, sat * 0.10, lerpf(val, 0.86, 0.58), c.a)
                 else:
                     nc = Color.from_hsv(0.09, sat * 0.05, lerpf(val, 0.97, 0.80), c.a)
             elif skin_idx == 4:
-                # Belang Tiga / Calico konsisten: tubuh putih bersih, bercak oranye di dahi/ekor, bercak hitam di punggung kiri!
+                # Belang Tiga (Calico)
                 var in_orange_patch: bool = (nx >= 0.56 and ny <= 0.44) or (nx <= 0.20 and ny <= 0.46)
                 var in_dark_patch: bool = (nx >= 0.21 and nx <= 0.48 and ny >= 0.16 and ny <= 0.58)
                 if in_orange_patch:
@@ -318,8 +266,8 @@ static func _recolor_fur_region(src: Image, skin_idx: int, rx0: float, ry0: floa
                 else:
                     nc = Color.from_hsv(0.09, sat * 0.06, lerpf(val, 0.96, 0.78), c.a)
             elif skin_idx == 5:
-                # Stroberi Pink (pink pastel seragam di semua frame)
-                nc = Color.from_hsv(0.945, sat * 0.54, minf(1.0, val * 1.05), c.a)
+                # Hitam Tuxedo (bulu hitam arang alami, dada & kaki tetap krem/putih!)
+                nc = Color.from_hsv(0.62, sat * 0.14, clampf(val * 0.28, 0.14, 0.32), c.a)
 
             img.set_pixel(x, y, nc)
     return img
@@ -336,6 +284,8 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
     var w: int = img.get_width()
     var h: int = img.get_height()
     var bg: Color = (img.get_pixel(2, 2) + img.get_pixel(w - 3, 2) + img.get_pixel(2, h - 3) + img.get_pixel(w - 3, h - 3)) * 0.25
+    var is_chroma_green: bool = (bg.g > 0.75 and bg.r < 0.25 and bg.b < 0.25)
+
     var visited := PackedByteArray()
     visited.resize(w * h)
     var queue: Array[int] = []
@@ -360,7 +310,7 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
             visited[right_i] = 1
             queue.append(right_i)
 
-    var thresh_sq: float = 0.018
+    var thresh_sq: float = 0.045 if is_chroma_green else 0.018
     var head: int = 0
     while head < queue.size():
         var idx: int = queue[head]
@@ -368,10 +318,15 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
         var px: int = idx % w
         var py: int = idx / w
         var col: Color = img.get_pixel(px, py)
-        var dr: float = col.r - bg.r
-        var dg: float = col.g - bg.g
-        var db: float = col.b - bg.b
-        if (dr * dr + dg * dg + db * db) > thresh_sq:
+        var is_bg: bool = false
+        if is_chroma_green:
+            is_bg = ((col.g - maxf(col.r, col.b)) > 0.38 and col.g > 0.55)
+        else:
+            var dr: float = col.r - bg.r
+            var dg: float = col.g - bg.g
+            var db: float = col.b - bg.b
+            is_bg = (dr * dr + dg * dg + db * db) <= thresh_sq
+        if not is_bg:
             continue
         img.set_pixel(px, py, Color(0, 0, 0, 0))
 
@@ -402,11 +357,15 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 var c: Color = img.get_pixel(x, y)
                 if c.a < 0.1:
                     continue
-                var dr: float = c.r - bg.r
-                var dg: float = c.g - bg.g
-                var db: float = c.b - bg.b
-                if (dr * dr + dg * dg + db * db) <= 0.007:
-                    img.set_pixel(x, y, Color(0, 0, 0, 0))
+                if is_chroma_green:
+                    if (c.g - maxf(c.r, c.b)) > 0.42 and c.g > 0.58:
+                        img.set_pixel(x, y, Color(0, 0, 0, 0))
+                else:
+                    var dr: float = c.r - bg.r
+                    var dg: float = c.g - bg.g
+                    var db: float = c.b - bg.b
+                    if (dr * dr + dg * dg + db * db) <= 0.007:
+                        img.set_pixel(x, y, Color(0, 0, 0, 0))
 
     for y in range(1, h - 1):
         for x in range(1, w - 1):
@@ -418,8 +377,12 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 img.get_pixel(x, y - 1).a < 0.1 or img.get_pixel(x, y + 1).a < 0.1
             )
             if near_trans:
-                var dr: float = c.r - bg.r
-                var dg: float = c.g - bg.g
-                var db: float = c.b - bg.b
-                if (dr * dr + dg * dg + db * db) <= 0.024:
-                    img.set_pixel(x, y, Color(0, 0, 0, 0))
+                if is_chroma_green:
+                    if (c.g - maxf(c.r, c.b)) > 0.25 and c.g > 0.45:
+                        img.set_pixel(x, y, Color(0, 0, 0, 0))
+                else:
+                    var dr: float = c.r - bg.r
+                    var dg: float = c.g - bg.g
+                    var db: float = c.b - bg.b
+                    if (dr * dr + dg * dg + db * db) <= 0.024:
+                        img.set_pixel(x, y, Color(0, 0, 0, 0))

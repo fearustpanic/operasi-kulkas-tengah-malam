@@ -22,8 +22,8 @@ var fg_art_node: Node2D
 var stars: Array[Vector3] = []
 var donat_poses: Array[Texture2D] = []
 var donat_run: Array[Texture2D] = []
+var donat_acc_idle: Array[Texture2D] = []
 var items_sheet: Array[Texture2D] = []
-var acc_sheet: Array[Texture2D] = []
 var menu_bg_tex: Texture2D = null
 var fish_tex: Dictionary = {}
 var cached_skin: int = -1
@@ -57,7 +57,6 @@ func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
     fish_tex = PixelSprites.make_fish_textures()
     items_sheet = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
-    acc_sheet = SheetLoader.load_accessories()
     menu_bg_tex = SheetLoader.load_single_texture("market_bg")
     _refresh_cat_tex()
 
@@ -99,6 +98,14 @@ func _refresh_cat_tex() -> void:
         cached_skin = GameState.cat_skin_index
         donat_poses = SheetLoader.load_donat_skin("donat_sheet", cached_skin, false)
         donat_run = SheetLoader.load_donat_skin("donat_run_anim", cached_skin, true)
+        donat_acc_idle = SheetLoader.load_donat_skin("donat_acc_idle_sheet", cached_skin, false)
+
+func _get_cat_portrait_tex(acc_idx: int) -> Texture2D:
+    if acc_idx >= 0 and acc_idx < donat_acc_idle.size():
+        return donat_acc_idle[acc_idx]
+    if donat_poses.size() >= 1:
+        return donat_poses[0]
+    return null
 
 func _make_style(bg: Color, border: Color, radius: int = 12, border_w: int = 4) -> StyleBoxFlat:
     var sb := StyleBoxFlat.new()
@@ -240,7 +247,8 @@ func _build_settings_ui() -> void:
         btn.size = Vector2(206, 50)
         var base_c: Color = sk["base"]
         var spot_c: Color = sk["spot"]
-        _style_button(btn, base_c, base_c.lightened(0.12), spot_c, Color("#200B38"), 17)
+        var font_c: Color = Color("#FFF8EE") if base_c.get_luminance() < 0.32 else Color("#200B38")
+        _style_button(btn, base_c, base_c.lightened(0.12), spot_c, font_c, 17)
         var captured_idx: int = i
         btn.pressed.connect(func():
             GameState.cat_skin_index = captured_idx
@@ -397,7 +405,7 @@ func _refresh_settings_ui() -> void:
     for i in range(skin_buttons.size()):
         var sk: Dictionary = GameState.cat_skins[i]
         var base_c: Color = sk["base"]
-        var border_c: Color = Color("#200B38") if i == GameState.cat_skin_index else sk["spot"]
+        var border_c: Color = Color("#D62246") if i == GameState.cat_skin_index else sk["spot"]
         var bw: int = 5 if i == GameState.cat_skin_index else 3
         skin_buttons[i].add_theme_stylebox_override("normal", _make_style(base_c, border_c, 10, bw))
     fg_art_node.queue_redraw()
@@ -584,14 +592,12 @@ func _on_bg_draw() -> void:
 func _on_fg_draw() -> void:
     var fi: int = int(anim_t * 10.0) % 6
     if state == State.LOADING:
-        var d_tex: Texture2D = donat_run[fi] if donat_run.size() >= 6 else (donat_poses[0] if donat_poses.size() >= 1 else null)
+        var d_tex: Texture2D = donat_run[fi] if donat_run.size() >= 6 else _get_cat_portrait_tex(-1)
         if d_tex != null:
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
             var dh: float = 128.0
             var dw: float = dh * asp
-            var rect := Rect2(Vector2(550.0 - dw * 0.5, 428.0 - dh), Vector2(dw, dh))
-            fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, "run_empty", fi)
+            fg_art_node.draw_texture_rect(d_tex, Rect2(Vector2(550.0 - dw * 0.5, 428.0 - dh), Vector2(dw, dh)), false)
 
         var sway := sin(anim_t * 4.5) * 14.0
         var fish_pos := Vector2(738.0 + sway, 338.0 + cos(anim_t * 4.5) * 7.0)
@@ -609,14 +615,12 @@ func _on_fg_draw() -> void:
         fg_art_node.draw_circle(Vector2.ZERO, 54.0, Color(0.06, 0.08, 0.18, 0.55))
         fg_art_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-        if donat_poses.size() >= 1:
-            var d_tex: Texture2D = donat_poses[0]
+        var d_tex: Texture2D = _get_cat_portrait_tex(GameState.equipped_accessory)
+        if d_tex != null:
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 148.0
+            var dh: float = 152.0
             var dw: float = dh * asp
-            var rect := Rect2(Vector2(640.0 - dw * 0.5, 444.0 - dh), Vector2(dw, dh))
-            fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, "idle", 0)
+            fg_art_node.draw_texture_rect(d_tex, Rect2(Vector2(640.0 - dw * 0.5, 444.0 - dh), Vector2(dw, dh)), false)
 
         var r_tex: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
         var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
@@ -630,39 +634,35 @@ func _on_fg_draw() -> void:
         var center := Vector2(640, 262)
         fg_art_node.draw_circle(center, 78.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 73.0, Color("#2D6A9F"))
-        var d_tex: Texture2D = donat_run[fi] if donat_run.size() >= 6 else (donat_poses[0] if donat_poses.size() >= 1 else null)
+        var d_tex: Texture2D = _get_cat_portrait_tex(GameState.equipped_accessory) if GameState.equipped_accessory >= 0 else (donat_run[fi] if donat_run.size() >= 6 else _get_cat_portrait_tex(-1))
         if d_tex != null:
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 92.0
+            var dh: float = 104.0 if GameState.equipped_accessory >= 0 else 92.0
             var dw: float = dh * asp
-            var rect := Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 4.0), Vector2(dw, dh))
-            fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, "run_empty", fi)
+            fg_art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 4.0), Vector2(dw, dh)), false)
 
     elif state == State.SHOP:
+        # 100% preview 1 gambar utuh dengan aksesoris menyatu!
         var center := Vector2(640, 226)
         fg_art_node.draw_circle(center, 86.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 80.0, Color("#2D6A9F"))
-        if donat_poses.size() >= 1:
-            var d_tex: Texture2D = donat_poses[0]
+        var d_tex: Texture2D = _get_cat_portrait_tex(shop_selected_idx)
+        if d_tex != null:
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 112.0
+            var dh: float = 122.0
             var dw: float = dh * asp
-            var rect := Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 8.0), Vector2(dw, dh))
-            fg_art_node.draw_texture_rect(d_tex, rect, false)
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, shop_selected_idx, acc_sheet, "idle", 0)
+            fg_art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 6.0), Vector2(dw, dh)), false)
 
     elif state == State.STORY:
         var center := Vector2(640, 295)
         fg_art_node.draw_circle(center, 102.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 95.0, Color("#2D6A9F"))
-        if donat_poses.size() >= 6:
+        var d_tex: Texture2D = _get_cat_portrait_tex(GameState.equipped_accessory)
+        if GameState.equipped_accessory < 0 and donat_poses.size() >= 6:
             var s_idx: int = 5 if current_mood == "hungry" else (2 if current_mood == "happy" else 0)
-            var d_tex: Texture2D = donat_poses[s_idx]
+            d_tex = donat_poses[s_idx]
+        if d_tex != null:
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 122.0
+            var dh: float = 128.0
             var dw: float = dh * asp
-            var rect := Rect2(center + Vector2(-dw * 0.5, -dh * 0.5), Vector2(dw, dh))
-            fg_art_node.draw_texture_rect(d_tex, rect, false)
-            var pkey: String = "sulky" if s_idx == 5 else ("jump" if s_idx == 2 else "idle")
-            SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, pkey, 0)
+            fg_art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 4.0), Vector2(dw, dh)), false)
