@@ -27,6 +27,9 @@ func _ready() -> void:
             sy = randf_range(74.0, 106.0)
         stars.append(Vector3(sx, sy, randf_range(0.0, TAU)))
 
+func get_world_tint() -> Color:
+    return bg_tint
+
 func has_custom_bg() -> bool:
     return bg_tex != null
 
@@ -105,3 +108,4 @@ func _draw_soft_lamp(center: Vector2, rad: float) -> void:
     draw_circle(center, rad, Color(1.0, 0.85, 0.42, 0.08 * lamp_glow))
     draw_circle(center, rad * 0.62, Color(1.0, 0.90, 0.55, 0.14 * lamp_glow))
     draw_circle(center, rad * 0.30, Color(1.0, 0.95, 0.72, 0.22 * lamp_glow))
+

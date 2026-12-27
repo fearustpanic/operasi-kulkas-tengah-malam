@@ -265,7 +265,7 @@ func _draw() -> void:
         m_tex = merchant_poses[m_idx]
 
     if m_tex != null:
-        _draw_sheet_char(self, m_tex, Vector2(merchant_x, ground_y_ref + 4.0), 126.0, merchant_facing_left)
+        _draw_sheet_char(self, m_tex, Vector2(merchant_x, ground_y_ref + 4.0), 122.0, merchant_facing_left)
 
     # 2. Kak Rina (animasi lari 6-frame saat menghampiri Donat -> pose angkat, gendong, kandang!)
     var r_tex: Texture2D = null
@@ -305,9 +305,10 @@ func _on_front_draw() -> void:
         var f_asp: float = float(f_tex.get_width()) / maxf(1.0, float(f_tex.get_height()))
         var fh: float = 32.0
         var fw: float = fh * f_asp
-        front_overlay.draw_circle(flying_fish_pos, 28.0, Color(1.0, 0.94, 0.55, 0.36))
+        pass
         front_overlay.draw_texture_rect(f_tex, Rect2(flying_fish_pos - Vector2(fw * 0.5, fh * 0.5), Vector2(fw, fh)), false)
 
     if swap_flash_t > 0.0:
         var mp := Vector2(rina_x + 38.0, ground_y_ref - 64.0)
-        front_overlay.draw_circle(mp, 26.0 * (swap_flash_t / 0.4), Color(1.0, 0.96, 0.72, 0.65))
+        pass
+

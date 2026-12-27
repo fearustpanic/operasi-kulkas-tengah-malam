@@ -13,7 +13,6 @@ var pass_through_timer: float = 0.0
 
 var carried_fish: String = "none"
 var is_running_anim: bool = false
-var is_crouching_pounce: bool = false
 var is_steal_leaping: bool = false
 var is_captured: bool = false
 var is_dizzy: bool = false
@@ -21,13 +20,13 @@ var is_sulky: bool = false
 
 var anim_frame_t: float = 0.0
 var roll_angle: float = 0.0
-var dizzy_phase: float = 0.0
 var visual_scale := Vector2.ONE
 var dust_particles: CPUParticles2D
 
 var pose_frames: Array[Texture2D] = []
 var run_empty_frames: Array[Texture2D] = []
 var run_salmon_frames: Array[Texture2D] = []
+var acc_frames: Array[Texture2D] = []
 var cached_skin_idx: int = -1
 
 const GRAVITY := 1750.0
@@ -37,6 +36,7 @@ const DOUBLE_JUMP_FORCE := -615.0
 func _ready() -> void:
     z_index = 6
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    acc_frames = SheetLoader.load_accessories()
     _refresh_skin_if_needed()
 
     dust_particles = CPUParticles2D.new()
@@ -78,8 +78,6 @@ func set_captured(state: bool) -> void:
 
 func set_dizzy(state: bool) -> void:
     is_dizzy = state
-    if state:
-        visual_scale = Vector2(1.20, 0.84)
     queue_redraw()
 
 func set_sulky(state: bool) -> void:
@@ -102,7 +100,6 @@ func try_jump() -> void:
     vel_y = JUMP_FORCE if jumps_left == 2 else DOUBLE_JUMP_FORCE
     jumps_left -= 1
     is_grounded = false
-    visual_scale = Vector2(0.88, 1.15)
     dust_particles.restart()
     SoundManager.play_jump()
 
@@ -118,13 +115,11 @@ func try_roll(drop_down: bool = false) -> void:
             is_grounded = false
     if not is_grounded:
         vel_y = maxf(vel_y, 620.0)
-    visual_scale = Vector2(1.14, 0.86)
     dust_particles.restart()
     SoundManager.play_disguise(true)
 
 func land_on(surface_y: float) -> void:
     if not is_grounded and vel_y > 160.0:
-        visual_scale = Vector2(1.16, 0.86)
         dust_particles.restart()
     position.y = surface_y
     vel_y = 0.0
@@ -139,11 +134,8 @@ func get_hitbox() -> Rect2:
 func _process(delta: float) -> void:
     _refresh_skin_if_needed()
 
-    if is_dizzy:
-        dizzy_phase += delta * 6.5
-
     if is_captured:
-        visual_scale = visual_scale.lerp(Vector2.ONE, 10.0 * delta)
+        visual_scale = Vector2.ONE
         queue_redraw()
         return
 
@@ -160,11 +152,9 @@ func _process(delta: float) -> void:
                 is_rolling = false
 
     if is_running_anim:
-        # 12 frame per detik untuk siklus lari 6-frame yang mulus seperti game pixel art asli!
         anim_frame_t += delta * 12.0
 
-    var target_scale := Vector2(1.18, 0.82) if is_crouching_pounce else Vector2.ONE
-    visual_scale = visual_scale.lerp(target_scale, 12.0 * delta)
+    visual_scale = visual_scale.lerp(Vector2.ONE, 12.0 * delta)
     queue_redraw()
 
 func _draw() -> void:
@@ -197,13 +187,12 @@ func _draw() -> void:
             center_draw = true
     elif not is_grounded:
         if carried_fish == "red" and run_salmon_frames.size() >= 6:
-            # Frame 4 = pose melompat merentang, Frame 5 = pose mendarat!
             tex = run_salmon_frames[4] if vel_y < 140.0 else run_salmon_frames[5]
             target_h = 86.0
         elif pose_frames.size() >= 3:
             tex = pose_frames[2]
             target_h = 86.0
-        rot = clampf(vel_y * 0.00022, -0.16, 0.18)
+        rot = clampf(vel_y * 0.00020, -0.14, 0.16)
     elif is_running_anim:
         var fi: int = int(anim_frame_t) % 6
         if carried_fish == "red" and run_salmon_frames.size() >= 6:
@@ -226,9 +215,14 @@ func _draw() -> void:
     var draw_h: float = target_h
     var draw_w: float = draw_h * aspect
 
-    draw_set_transform(Vector2(0, 6.0 if is_crouching_pounce else 0.0), rot, visual_scale)
+    draw_set_transform(Vector2.ZERO, rot, visual_scale)
     var rect := Rect2(Vector2(-draw_w * 0.5, 32.0 - draw_h), Vector2(draw_w, draw_h))
     if center_draw:
         rect = Rect2(Vector2(-draw_w * 0.5, 4.0 - draw_h * 0.5), Vector2(draw_w, draw_h))
     draw_texture_rect(tex, rect, false)
+
+    # Pasang Aksesoris Donat yang sedang dipakai (sembunyikan hanya saat jadi bola guling)
+    if not is_rolling and GameState.equipped_accessory >= 0:
+        SheetLoader.draw_accessory_on_cat(self, rect, GameState.equipped_accessory, acc_frames)
+
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

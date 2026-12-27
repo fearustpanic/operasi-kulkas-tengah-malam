@@ -1,13 +1,28 @@
 extends Node
 
+const SAVE_PATH := "user://donat_save.cfg"
+
 var current_level: int = 1
 var max_level: int = 2
 var best_distance: int = 0
+var total_points: int = 0
 var loading_done: bool = false
 var skip_title_once: bool = false
+var open_shop_once: bool = false
 var sprite_cache: Dictionary = {}
 
 var cat_skin_index: int = 0
+var equipped_accessory: int = -1 # -1 = tanpa aksesoris, 0..5 = indeks aksesoris
+var unlocked_accessories: Array[int] = []
+
+var accessories: Array[Dictionary] = [
+    {"name": "Pita Polkadot", "price": 50, "slot": "head", "scale": 0.42, "ox": 0.14, "oy": -0.02},
+    {"name": "Topi Jerami", "price": 100, "slot": "head", "scale": 0.56, "ox": 0.12, "oy": -0.10},
+    {"name": "Kacamata Keren", "price": 150, "slot": "eyes", "scale": 0.36, "ox": 0.22, "oy": 0.28},
+    {"name": "Syal Rajut", "price": 200, "slot": "neck", "scale": 0.50, "ox": 0.10, "oy": 0.54},
+    {"name": "Topi Koki", "price": 300, "slot": "head", "scale": 0.50, "ox": 0.12, "oy": -0.14},
+    {"name": "Mahkota Raja", "price": 500, "slot": "head", "scale": 0.44, "ox": 0.14, "oy": -0.12}
+]
 
 var cat_skins: Array[Dictionary] = [
     {
@@ -78,6 +93,58 @@ var cat_skins: Array[Dictionary] = [
     }
 ]
 
+func _ready() -> void:
+    load_progress()
+
+func load_progress() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load(SAVE_PATH) != OK:
+        return
+    total_points = int(cfg.get_value("player", "total_points", 0))
+    best_distance = int(cfg.get_value("player", "best_distance", 0))
+    cat_skin_index = int(cfg.get_value("player", "cat_skin_index", 0))
+    equipped_accessory = int(cfg.get_value("player", "equipped_accessory", -1))
+    var saved_acc = cfg.get_value("player", "unlocked_accessories", [])
+    unlocked_accessories.clear()
+    if saved_acc is Array:
+        for item in saved_acc:
+            unlocked_accessories.append(int(item))
+
+func save_progress() -> void:
+    var cfg := ConfigFile.new()
+    cfg.set_value("player", "total_points", total_points)
+    cfg.set_value("player", "best_distance", best_distance)
+    cfg.set_value("player", "cat_skin_index", cat_skin_index)
+    cfg.set_value("player", "equipped_accessory", equipped_accessory)
+    cfg.set_value("player", "unlocked_accessories", unlocked_accessories)
+    cfg.save(SAVE_PATH)
+
+func add_points(amount: int) -> void:
+    total_points += maxi(0, amount)
+    save_progress()
+
+func is_accessory_unlocked(idx: int) -> bool:
+    return unlocked_accessories.has(idx)
+
+func buy_accessory(idx: int) -> bool:
+    if idx < 0 or idx >= accessories.size():
+        return false
+    if is_accessory_unlocked(idx):
+        return true
+    var price: int = int(accessories[idx]["price"])
+    if total_points < price:
+        return false
+    total_points -= price
+    unlocked_accessories.append(idx)
+    equipped_accessory = idx
+    save_progress()
+    return true
+
+func equip_accessory(idx: int) -> void:
+    if idx == -1 or is_accessory_unlocked(idx):
+        equipped_accessory = idx
+        save_progress()
+
 func get_cat_palette() -> Dictionary:
     var idx: int = clampi(cat_skin_index, 0, cat_skins.size() - 1)
     return cat_skins[idx]
@@ -103,7 +170,7 @@ func get_level_story(lvl: int) -> Array:
             {
                 "speaker": "Donat (12 kg)",
                 "mood": "happy",
-                "text": "Aku mau melompat mencuri Ikan Salmon itu lalu kabur! Jangan sampai tertangkap warga atau nanti ditukar Ikan Asin!"
+                "text": "Aku mau melompat mencuri Ikan Salmon itu lalu kabur! Kumpulkan banyak poin untuk beli aksesoris keren!"
             }
         ]
     return [

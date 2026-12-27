@@ -45,6 +45,21 @@ static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2) -> 
     GameState.sprite_cache[cache_key] = frames
     return frames
 
+static func load_accessories() -> Array[Texture2D]:
+    return load_sheet("accessories_sheet", 3, 2, [2, 3], {})
+
+static func draw_accessory_on_cat(canvas: Node2D, cat_rect: Rect2, acc_idx: int, acc_frames: Array[Texture2D]) -> void:
+    if acc_idx < 0 or acc_idx >= GameState.accessories.size() or acc_idx >= acc_frames.size():
+        return
+    var info: Dictionary = GameState.accessories[acc_idx]
+    var tex: Texture2D = acc_frames[acc_idx]
+    var asp: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+    var ah: float = cat_rect.size.y * float(info["scale"])
+    var aw: float = ah * asp
+    var cx: float = cat_rect.position.x + cat_rect.size.x * (0.5 + float(info["ox"]))
+    var cy: float = cat_rect.position.y + cat_rect.size.y * float(info["oy"])
+    canvas.draw_texture_rect(tex, Rect2(Vector2(cx - aw * 0.5, cy - ah * 0.5), Vector2(aw, ah)), false)
+
 static func load_donat_skin(base_name: String, skin_idx: int, is_anim: bool = false) -> Array[Texture2D]:
     var cache_key := "donat_%s_skin_%d" % [base_name, skin_idx]
     if GameState.sprite_cache.has(cache_key):
@@ -124,7 +139,6 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
     var cw: int = sw / cols
     var ch: int = sh / rows
 
-    # Bersihkan sudut kanan bawah agar tanda air kecil tidak merusak crop sel terakhir
     var bg_sample: Color = src_img.get_pixel(4, 4)
     var wm_w: int = int(float(sw) * 0.08)
     var wm_h: int = int(float(sh) * 0.12)
@@ -149,7 +163,6 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
             cell_idx += 1
 
     if uniform_anim_bounds:
-        # Mode animasi: ukuran kanvas semua 6 frame seragam & rata bawah agar kaki tidak melompat/melar!
         var max_w: int = 8
         var max_h: int = 8
         for ur in used_rects:
@@ -249,7 +262,8 @@ static func _find_asset_path(base_name: String) -> String:
 static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> void:
     var w: int = img.get_width()
     var h: int = img.get_height()
-    var bg: Color = img.get_pixel(2, 2)
+    # Ambil rata-rata 4 sudut agar tidak meleset jika ada noise JPEG!
+    var bg: Color = (img.get_pixel(2, 2) + img.get_pixel(w - 3, 2) + img.get_pixel(2, h - 3) + img.get_pixel(w - 3, h - 3)) * 0.25
     var visited := PackedByteArray()
     visited.resize(w * h)
     var queue: Array[int] = []
@@ -274,7 +288,8 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
             visited[right_i] = 1
             queue.append(right_i)
 
-    var thresh_sq: float = 0.028
+    # Ambang batas ketat (0.018) agar TIDAK PERNAH memakan baju biru, mobil biru, atau outline gelap (anti bolong!)
+    var thresh_sq: float = 0.018
     var head: int = 0
     while head < queue.size():
         var idx: int = queue[head]
@@ -310,6 +325,7 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 visited[n4] = 1
                 queue.append(n4)
 
+    # Bersihkan HANYA kantong latar persis di sel yang ditandai (ambang super ketat 0.007 agar isi sprite aman!)
     if clear_inner_pockets:
         for y in range(h):
             for x in range(w):
@@ -319,13 +335,14 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 var dr: float = c.r - bg.r
                 var dg: float = c.g - bg.g
                 var db: float = c.b - bg.b
-                if (dr * dr + dg * dg + db * db) <= 0.015:
+                if (dr * dr + dg * dg + db * db) <= 0.007:
                     img.set_pixel(x, y, Color(0, 0, 0, 0))
 
+    # Pembersihan pinggiran tipis: HANYA hapus warna latar yang terang (v > 0.25) agar outline gelap tak pernah bolong!
     for y in range(1, h - 1):
         for x in range(1, w - 1):
             var c: Color = img.get_pixel(x, y)
-            if c.a < 0.1:
+            if c.a < 0.1 or c.v < 0.26:
                 continue
             var near_trans: bool = (
                 img.get_pixel(x - 1, y).a < 0.1 or img.get_pixel(x + 1, y).a < 0.1 or
@@ -335,5 +352,5 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 var dr: float = c.r - bg.r
                 var dg: float = c.g - bg.g
                 var db: float = c.b - bg.b
-                if (dr * dr + dg * dg + db * db) <= 0.055:
+                if (dr * dr + dg * dg + db * db) <= 0.024:
                     img.set_pixel(x, y, Color(0, 0, 0, 0))

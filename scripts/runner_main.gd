@@ -30,10 +30,8 @@ var game_started: bool = false
 var game_over: bool = false
 var phase: int = 1
 
-var holding_steal: bool = false
+var steal_triggered: bool = false
 var holding_roll_btn: bool = false
-var steal_progress: float = 0.0
-var steal_duration: float = 0.42
 var steal_leaping: bool = false
 var steal_leap_t: float = 0.0
 var steal_start_pos := Vector2.ZERO
@@ -43,6 +41,7 @@ var stall_world_x: float = 520.0
 var scroll_x: float = 0.0
 var run_speed: float = 245.0
 var distance_m: int = 0
+var run_points: int = 0
 var level_goal_unlocked: bool = false
 var anim_t: float = 0.0
 
@@ -76,13 +75,13 @@ var lbl_blue: Label
 var lbl_biscuit: Label
 var lbl_dist: Label
 var lbl_time: Label
-var steal_bar_panel: Panel
-var steal_bar: ProgressBar
+var lbl_pts: Label
 
 var result_layer: CanvasLayer
 var result_title: Label
 var result_desc: Label
 var result_btn_retry: Button
+var result_btn_shop: Button
 var result_btn_next: Button
 
 func _ready() -> void:
@@ -91,7 +90,8 @@ func _ready() -> void:
     rina_run = SheetLoader.load_anim_sheet("rina_run_anim", 3, 2)
     merchant_run = SheetLoader.load_anim_sheet("pedagang_run_anim", 3, 2)
     warga_run = SheetLoader.load_anim_sheet("warga_run_anim", 3, 2)
-    props_frames = SheetLoader.load_sheet("props_sheet", 3, 2, [0, 1, 3])
+    # Hanya bersihkan kantong biru di lapak (0) dan plang oranye (1) ? TIDAK pada mobil biru atau ember biru!
+    props_frames = SheetLoader.load_sheet("props_sheet", 3, 2, [0, 1])
     items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
 
     SoundManager.set_panic_mode(false)
@@ -168,6 +168,17 @@ func _setup_hud() -> void:
     lbl_blue = _make_hud_num(Vector2(980, 22))
     lbl_biscuit = _make_hud_num(Vector2(1126, 22))
 
+    # Tampilkan Poin aktif di sebelah hati kiri atas
+    lbl_pts = Label.new()
+    lbl_pts.text = "+0 Poin"
+    lbl_pts.position = Vector2(92, 28)
+    lbl_pts.size = Vector2(180, 32)
+    lbl_pts.add_theme_font_size_override("font_size", 20)
+    lbl_pts.add_theme_color_override("font_color", Color("#FFE891"))
+    lbl_pts.add_theme_color_override("font_outline_color", Color("#200B38"))
+    lbl_pts.add_theme_constant_override("outline_size", 5)
+    hud_layer.add_child(lbl_pts)
+
     lbl_dist = Label.new()
     lbl_dist.text = "0m"
     lbl_dist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -188,28 +199,6 @@ func _setup_hud() -> void:
     lbl_time.add_theme_color_override("font_outline_color", Color("#200B38"))
     lbl_time.add_theme_constant_override("outline_size", 4)
     hud_layer.add_child(lbl_time)
-
-    steal_bar_panel = Panel.new()
-    steal_bar_panel.position = Vector2(450, 646)
-    steal_bar_panel.size = Vector2(380, 42)
-    steal_bar_panel.visible = false
-    steal_bar_panel.add_theme_stylebox_override("panel", _make_style(Color(0.13, 0.08, 0.24, 0.90), Color("#FFE066"), 12, 3))
-    hud_layer.add_child(steal_bar_panel)
-
-    var s_lbl := Label.new()
-    s_lbl.text = "ANCANG-ANCANG!"
-    s_lbl.position = Vector2(14, 9)
-    s_lbl.add_theme_font_size_override("font_size", 13)
-    s_lbl.add_theme_color_override("font_color", Color("#FFE066"))
-    steal_bar_panel.add_child(s_lbl)
-
-    steal_bar = ProgressBar.new()
-    steal_bar.position = Vector2(158, 11)
-    steal_bar.size = Vector2(204, 20)
-    steal_bar.show_percentage = false
-    steal_bar.add_theme_stylebox_override("background", _make_style(Color("#2D284A"), Color("#564E7A"), 8, 1))
-    steal_bar.add_theme_stylebox_override("fill", _make_style(Color("#EE3316"), Color("#FF922B"), 8, 0))
-    steal_bar_panel.add_child(steal_bar)
 
 func _make_hud_num(pos: Vector2) -> Label:
     var l := Label.new()
@@ -235,40 +224,48 @@ func _setup_result_popup() -> void:
     result_layer.add_child(dim)
 
     var card := Panel.new()
-    card.position = Vector2(320, 145)
-    card.size = Vector2(640, 405)
+    card.position = Vector2(290, 130)
+    card.size = Vector2(700, 430)
     card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 20, 5))
     result_layer.add_child(card)
 
     result_title = Label.new()
     result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    result_title.position = Vector2(20, 26)
-    result_title.size = Vector2(600, 52)
-    result_title.add_theme_font_size_override("font_size", 34)
+    result_title.position = Vector2(20, 24)
+    result_title.size = Vector2(660, 50)
+    result_title.add_theme_font_size_override("font_size", 32)
     result_title.add_theme_color_override("font_color", Color("#D62246"))
     card.add_child(result_title)
 
     result_desc = Label.new()
     result_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     result_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
-    result_desc.position = Vector2(35, 90)
-    result_desc.size = Vector2(570, 175)
+    result_desc.position = Vector2(35, 84)
+    result_desc.size = Vector2(630, 200)
     result_desc.add_theme_font_size_override("font_size", 19)
     result_desc.add_theme_color_override("font_color", Color("#200B38"))
     card.add_child(result_desc)
 
     result_btn_retry = Button.new()
-    result_btn_retry.text = "ULANGI LEVEL"
-    result_btn_retry.position = Vector2(65, 298)
-    result_btn_retry.size = Vector2(235, 68)
+    result_btn_retry.text = "ULANGI"
+    result_btn_retry.position = Vector2(40, 326)
+    result_btn_retry.size = Vector2(190, 64)
     _style_popup_btn(result_btn_retry, Color("#FF9408"), Color("#FFB03B"))
     result_btn_retry.pressed.connect(_on_retry_pressed)
     card.add_child(result_btn_retry)
 
+    result_btn_shop = Button.new()
+    result_btn_shop.text = "TOKO AKSESORIS"
+    result_btn_shop.position = Vector2(246, 326)
+    result_btn_shop.size = Vector2(210, 64)
+    _style_popup_btn(result_btn_shop, Color("#FFE066"), Color("#FFF099"))
+    result_btn_shop.pressed.connect(_on_shop_pressed)
+    card.add_child(result_btn_shop)
+
     result_btn_next = Button.new()
     result_btn_next.text = "LEVEL 2 >>"
-    result_btn_next.position = Vector2(340, 298)
-    result_btn_next.size = Vector2(235, 68)
+    result_btn_next.position = Vector2(472, 326)
+    result_btn_next.size = Vector2(190, 64)
     _style_popup_btn(result_btn_next, Color("#69DB7C"), Color("#8CE99A"))
     result_btn_next.pressed.connect(_on_next_level_pressed)
     card.add_child(result_btn_next)
@@ -277,7 +274,7 @@ func _style_popup_btn(btn: Button, bg: Color, hover: Color) -> void:
     btn.add_theme_stylebox_override("normal", _make_style(bg, Color("#200B38"), 14, 4))
     btn.add_theme_stylebox_override("hover", _make_style(hover, Color("#200B38"), 14, 4))
     btn.add_theme_color_override("font_color", Color("#200B38"))
-    btn.add_theme_font_size_override("font_size", 21)
+    btn.add_theme_font_size_override("font_size", 18)
 
 func _on_mission_ready() -> void:
     game_started = true
@@ -285,7 +282,7 @@ func _on_mission_ready() -> void:
     controls.call("set_active", true)
     controls.call("set_steal_mode", true)
     get_tree().paused = false
-    ui_flow.call("show_temp_instruction", "Tahan [LOMPAT CURI / Spasi / Panah Atas] untuk melompat meraih Ikan Salmon!", 3.0)
+    ui_flow.call("show_temp_instruction", "Tekan [LOMPAT CURI / Spasi / Panah Atas] untuk melompat menyambar Ikan Salmon!", 3.0)
 
 func _on_jump_input() -> void:
     if game_started and not game_over and phase == 2:
@@ -299,7 +296,8 @@ func _on_roll_hold_changed(is_holding: bool) -> void:
     holding_roll_btn = is_holding
 
 func _on_steal_hold_changed(is_holding: bool) -> void:
-    holding_steal = is_holding
+    if is_holding and phase == 1:
+        steal_triggered = true
 
 func _input(event: InputEvent) -> void:
     if not game_started or game_over:
@@ -308,7 +306,10 @@ func _input(event: InputEvent) -> void:
         var ke := event as InputEventKey
         if not ke.pressed or ke.echo:
             return
-        if phase == 2:
+        if phase == 1:
+            if ke.keycode == KEY_UP or ke.keycode == KEY_W or ke.keycode == KEY_SPACE or ke.keycode == KEY_E or ke.keycode == KEY_ENTER:
+                steal_triggered = true
+        elif phase == 2:
             if ke.keycode == KEY_UP or ke.keycode == KEY_W:
                 cat.call("try_jump")
             elif ke.keycode == KEY_SPACE:
@@ -333,11 +334,11 @@ func _process(delta: float) -> void:
 
 func _process_steal_phase(delta: float) -> void:
     if steal_leaping:
-        steal_leap_t += delta / 0.56
+        steal_leap_t += delta / 0.54
         var t := clampf(steal_leap_t, 0.0, 1.0)
         var p0 := steal_start_pos
-        var p1 := Vector2(stall_world_x - 10.0, GROUND_Y - 215.0)
-        var p2 := Vector2(stall_world_x + 76.0, GROUND_Y - 28.0)
+        var p1 := Vector2(stall_world_x - 8.0, GROUND_Y - 230.0)
+        var p2 := Vector2(stall_world_x + 80.0, GROUND_Y - 28.0)
         var omt := 1.0 - t
         cat.position = (omt * omt) * p0 + (2.0 * omt * t) * p1 + (t * t) * p2
 
@@ -347,6 +348,7 @@ func _process_steal_phase(delta: float) -> void:
             cat.call("spawn_dust")
             count_red_fish += 1
             lbl_red.text = str(count_red_fish)
+            _update_live_points()
             SoundManager.play_coin()
             SoundManager.play_meow()
 
@@ -357,43 +359,25 @@ func _process_steal_phase(delta: float) -> void:
             _start_endless_chase()
         return
 
-    var key_steal: bool = holding_steal or Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_ENTER)
-    var pounce_x := stall_world_x - 115.0
-
-    if cat.position.x < pounce_x:
-        var approach_spd := 260.0 if key_steal else 120.0
-        cat.position.x = move_toward(cat.position.x, pounce_x, approach_spd * delta)
+    # Donat mendekat dengan mulus lalu LANGSUNG MELOMPAT begitu tombol ditekan (tanpa ancang-ancang penyet!)
+    var launch_x := stall_world_x - 108.0
+    if cat.position.x < launch_x:
+        var approach_spd := 310.0 if steal_triggered else 155.0
+        cat.position.x = move_toward(cat.position.x, launch_x, approach_spd * delta)
         cat.set("is_running_anim", true)
-        cat.set("is_crouching_pounce", false)
     else:
         cat.set("is_running_anim", false)
-        if key_steal:
-            cat.set("is_crouching_pounce", true)
-            steal_progress += delta
-            steal_bar_panel.visible = true
-            steal_bar.value = (steal_progress / steal_duration) * 100.0
-            if int(steal_progress * 10.0) != int((steal_progress - delta) * 10.0):
-                SoundManager.play_tick()
-            if steal_progress >= steal_duration:
-                steal_bar_panel.visible = false
-                cat.set("is_crouching_pounce", false)
-                cat.set("is_steal_leaping", true)
-                cat.set("is_grounded", false)
-                cat.call("spawn_dust")
-                steal_leaping = true
-                steal_leap_t = 0.0
-                steal_start_pos = cat.position
-                SoundManager.play_jump()
-        else:
-            cat.set("is_crouching_pounce", false)
-            if steal_progress > 0.0:
-                steal_progress = maxf(0.0, steal_progress - delta * 1.4)
-                steal_bar.value = (steal_progress / steal_duration) * 100.0
-                steal_bar_panel.visible = steal_progress > 0.05
+        if steal_triggered:
+            cat.set("is_steal_leaping", true)
+            cat.set("is_grounded", false)
+            cat.call("spawn_dust")
+            steal_leaping = true
+            steal_leap_t = 0.0
+            steal_start_pos = cat.position
+            SoundManager.play_jump()
 
 func _start_endless_chase() -> void:
     phase = 2
-    steal_bar_panel.visible = false
     cat.set("is_running_anim", true)
 
     controls.call("set_steal_mode", false)
@@ -404,6 +388,10 @@ func _start_endless_chase() -> void:
     shout_timer = 0.0
     shout_panel.visible = true
     ui_flow.call("show_temp_instruction", "KABUR! [Panah Atas/W] Lompat 2x  |  [Spasi/Panah Bawah/GULING] Lewat Kolong!", 3.0)
+
+func _update_live_points() -> void:
+    run_points = distance_m + (count_red_fish * 15) + (count_blue_fish * 8) + (count_biscuit * 5)
+    lbl_pts.text = "+%d Poin" % run_points
 
 func _process_chase_phase(delta: float) -> void:
     cat.position.x = lerpf(cat.position.x, CAT_CHASE_X, 4.5 * delta)
@@ -419,6 +407,8 @@ func _process_chase_phase(delta: float) -> void:
 
     distance_m = int(scroll_x / 22.0)
     lbl_dist.text = "%dm" % distance_m
+    _update_live_points()
+
     if distance_m > GameState.best_distance:
         GameState.best_distance = distance_m
 
@@ -435,7 +425,7 @@ func _process_chase_phase(delta: float) -> void:
         shout_label.text = shout_lines[shout_idx % shout_lines.size()]
         shout_idx += 1
         SoundManager.play_char_voice("merchant")
-    shout_panel.position = Vector2(clampf(65.0 + chaser_offset, 18.0, 420.0), GROUND_Y - 178.0)
+    shout_panel.position = Vector2(clampf(65.0 + chaser_offset, 18.0, 420.0), GROUND_Y - 172.0)
 
     var prev_bottom: float = cat.position.y + 28.0
     var vy: float = float(cat.get("vel_y"))
@@ -516,6 +506,7 @@ func _process_chase_phase(delta: float) -> void:
             else:
                 count_biscuit += 1
                 lbl_biscuit.text = str(count_biscuit)
+            _update_live_points()
 
     _generate_chunks_ahead()
     _cleanup_passed_objects()
@@ -525,6 +516,8 @@ func _on_hit_obstacle() -> void:
         return
     hp = 0
     hud_art.queue_redraw()
+    _update_live_points()
+    GameState.add_points(run_points)
     _trigger_caught_cutscene()
 
 func _trigger_caught_cutscene() -> void:
@@ -554,17 +547,29 @@ func _trigger_caught_cutscene() -> void:
 
 func _show_game_over_popup() -> void:
     result_title.text = "TERTANGKAP & DITUKAR!"
-    result_desc.text = "Donat pusing menabrak rintangan! Pak Pedagang menarik\nkembali Ikan Salmon mahal dan menukarnya dengan\nIkan Asin biru, lalu Kak Rina menggendongnya ke kandang!\n\nJarak: %dm  |  Rekor: %dm\nIkan Salmon: %d   |   Ikan Asin: %d   |   Biskuit: %d" % [
-        distance_m, GameState.best_distance, count_red_fish, count_blue_fish, count_biscuit
+    result_desc.text = "Pak Pedagang menukar Ikan Salmon dengan Ikan Asin,\nlalu Kak Rina menggendong Donat ke kandang!\n\nJarak: %dm  |  Rekor: %dm\nSalmon: %d  |  Ikan Asin: %d  |  Biskuit: %d\n\nPoin Didapat: +%d  (Total Poin: %d)" % [
+        distance_m, GameState.best_distance, count_red_fish, count_blue_fish, count_biscuit,
+        run_points, GameState.total_points
     ]
 
     var can_next: bool = (GameState.current_level < GameState.max_level) and (level_goal_unlocked or distance_m >= LEVEL_GOAL_METERS)
     result_btn_next.visible = can_next
-    result_btn_retry.position.x = 65 if can_next else 202
+    if can_next:
+        result_btn_retry.position.x = 40
+        result_btn_shop.position.x = 246
+        result_btn_next.position.x = 472
+    else:
+        result_btn_retry.position.x = 125
+        result_btn_shop.position.x = 365
     result_layer.visible = true
 
 func _on_retry_pressed() -> void:
     GameState.skip_title_once = true
+    get_tree().paused = false
+    get_tree().reload_current_scene()
+
+func _on_shop_pressed() -> void:
+    GameState.open_shop_once = true
     get_tree().paused = false
     get_tree().reload_current_scene()
 
@@ -696,39 +701,50 @@ func _draw() -> void:
         _draw_chaser_crowd()
 
 func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
+    # Sejajarkan lapak ikan di garis trotoar toko (GROUND_Y - 22) dan ikuti pencahayaan waktu agar 1 barisan dengan kedai belakang!
+    var stall_base_y: float = GROUND_Y - 22.0
+    var w_tint: Color = bg_node.call("get_world_tint")
+    var stall_tint: Color = w_tint.lerp(Color.WHITE, 0.25)
+
     if props_frames.size() >= 1:
-        _draw_sprite_grounded(props_frames[0], Vector2(sx, GROUND_Y + 6.0), 192.0)
+        _draw_sprite_grounded(props_frames[0], Vector2(sx, stall_base_y), 174.0, stall_tint)
     else:
-        draw_rect(Rect2(Vector2(sx - 90, GROUND_Y - 140), Vector2(180, 140)), Color("#B87B4B"), true)
-        draw_rect(Rect2(Vector2(sx - 90, GROUND_Y - 140), Vector2(180, 140)), outline, false, 3.5)
+        draw_rect(Rect2(Vector2(sx - 85, stall_base_y - 135), Vector2(170, 135)), Color("#B87B4B") * stall_tint, true)
+        draw_rect(Rect2(Vector2(sx - 85, stall_base_y - 135), Vector2(170, 135)), outline, false, 3.5)
 
+    # Rak BAWAH: Ikan Asin (biru murah) ? tanpa sinar kuning bulat!
     var b_tex: Texture2D = items_frames[1] if items_frames.size() >= 2 else fish_tex["blue"]
-    draw_texture_rect(b_tex, Rect2(Vector2(sx - 34, GROUND_Y - 62), Vector2(68, 28)), false)
+    var b_asp: float = float(b_tex.get_width()) / maxf(1.0, float(b_tex.get_height()))
+    var bh: float = 24.0
+    var bw: float = bh * b_asp
+    draw_texture_rect(b_tex, Rect2(Vector2(sx - bw * 0.5, stall_base_y - 60.0), Vector2(bw, bh)), false, stall_tint)
 
+    # Rak ATAS: Ikan Salmon (merah mahal) ? bersih tanpa lingkaran sinar kuning!
     if not fish_grabbed:
-        var pulse := 1.0 + sin(anim_t * 6.0) * 0.12
         var r_tex: Texture2D = items_frames[0] if items_frames.size() >= 1 else fish_tex["red"]
-        draw_circle(Vector2(sx, GROUND_Y - 96), 34.0 * pulse, Color(1.0, 0.92, 0.45, 0.24))
-        draw_texture_rect(r_tex, Rect2(Vector2(sx - 40, GROUND_Y - 114), Vector2(80, 38)), false)
+        var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
+        var rh: float = 34.0
+        var rw: float = rh * r_asp
+        draw_texture_rect(r_tex, Rect2(Vector2(sx - rw * 0.5, stall_base_y - 110.0), Vector2(rw, rh)), false)
 
 func _draw_chaser_crowd() -> void:
-    # Animasi lari 6-frame asli (11 FPS, tanpa goyang naik-turun buatan!)
+    # Semua 3 pengejar kini seragam proporsi chibi & tinggi yang pas!
     var base_x := 142.0 + chaser_offset
     var f_warga: int = int(anim_t * 11.0 + 1.0) % 6
     var f_rina: int = int(anim_t * 11.0 + 3.0) % 6
     var f_merch: int = int(anim_t * 11.0) % 6
 
     if warga_run.size() >= 6:
-        _draw_sprite_grounded(warga_run[f_warga], Vector2(base_x - 74.0, GROUND_Y + 4.0), 114.0)
+        _draw_sprite_grounded(warga_run[f_warga], Vector2(base_x - 74.0, GROUND_Y + 4.0), 116.0)
     if rina_run.size() >= 6:
         _draw_sprite_grounded(rina_run[f_rina], Vector2(base_x + 4.0, GROUND_Y + 4.0), 118.0)
     if merchant_run.size() >= 6:
-        _draw_sprite_grounded(merchant_run[f_merch], Vector2(base_x + 86.0, GROUND_Y + 4.0), 120.0)
+        _draw_sprite_grounded(merchant_run[f_merch], Vector2(base_x + 86.0, GROUND_Y + 4.0), 118.0)
 
-func _draw_sprite_grounded(tex: Texture2D, bottom_center: Vector2, target_h: float) -> void:
+func _draw_sprite_grounded(tex: Texture2D, bottom_center: Vector2, target_h: float, tint: Color = Color.WHITE) -> void:
     var aspect: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
     var dw: float = target_h * aspect
-    draw_texture_rect(tex, Rect2(Vector2(bottom_center.x - dw * 0.5, bottom_center.y - target_h), Vector2(dw, target_h)), false)
+    draw_texture_rect(tex, Rect2(Vector2(bottom_center.x - dw * 0.5, bottom_center.y - target_h), Vector2(dw, target_h)), false, tint)
 
 func _on_hud_draw() -> void:
     for i in range(max_hp):
