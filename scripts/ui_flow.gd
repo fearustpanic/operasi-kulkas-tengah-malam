@@ -130,7 +130,6 @@ func _build_title_ui() -> void:
     title_container.size = Vector2(1280, 720)
     add_child(title_container)
 
-    # Badge Total Poin di pojok kanan atas Title Screen
     var pts_badge := Panel.new()
     pts_badge.position = Vector2(1010, 24)
     pts_badge.size = Vector2(240, 46)
@@ -167,7 +166,6 @@ func _build_title_ui() -> void:
     sub_lbl.add_theme_constant_override("outline_size", 5)
     title_container.add_child(sub_lbl)
 
-    # 3 Tombol sejajar rapi: MULAI MAIN | TOKO AKSESORIS | SETTING WARNA
     var start_btn := Button.new()
     start_btn.text = "MULAI MAIN"
     start_btn.position = Vector2(220, 526)
@@ -300,7 +298,6 @@ func _build_shop_ui() -> void:
     shop_info_lbl.add_theme_color_override("font_color", Color("#200B38"))
     card.add_child(shop_info_lbl)
 
-    # 6 tombol aksesoris (2 baris x 3 kolom)
     shop_item_buttons.clear()
     for i in range(GameState.accessories.size()):
         var col_i: int = i % 3
@@ -409,17 +406,6 @@ func _build_story_ui() -> void:
     story_container = Control.new()
     story_container.size = Vector2(1280, 720)
     add_child(story_container)
-
-    var story_menu_btn := Button.new()
-    story_menu_btn.text = "< MENU"
-    story_menu_btn.position = Vector2(24, 22)
-    story_menu_btn.size = Vector2(118, 44)
-    _style_button(story_menu_btn, Color("#8AB4F8"), Color("#B8D4FF"), Color("#200B38"), Color("#200B38"), 17)
-    story_menu_btn.pressed.connect(func():
-        SoundManager.play_tick()
-        _enter_state(State.TITLE)
-    )
-    story_container.add_child(story_menu_btn)
 
     var story_menu_btn := Button.new()
     story_menu_btn.text = "< MENU"
@@ -654,7 +640,6 @@ func _on_fg_draw() -> void:
             SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, "run_empty", fi)
 
     elif state == State.SHOP:
-        # Preview besar Donat memakai aksesoris yang sedang dipilih di Toko!
         var center := Vector2(640, 226)
         fg_art_node.draw_circle(center, 86.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 80.0, Color("#2D6A9F"))
@@ -668,7 +653,6 @@ func _on_fg_draw() -> void:
             SheetLoader.draw_accessory_on_cat(fg_art_node, rect, shop_selected_idx, acc_sheet, "idle", 0)
 
     elif state == State.STORY:
-        # Potret cerita DIAM STABIL (tidak bergoyang-goyang!)
         var center := Vector2(640, 295)
         fg_art_node.draw_circle(center, 102.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 95.0, Color("#2D6A9F"))
@@ -682,4 +666,3 @@ func _on_fg_draw() -> void:
             fg_art_node.draw_texture_rect(d_tex, rect, false)
             var pkey: String = "sulky" if s_idx == 5 else ("jump" if s_idx == 2 else "idle")
             SheetLoader.draw_accessory_on_cat(fg_art_node, rect, GameState.equipped_accessory, acc_sheet, pkey, 0)
-
