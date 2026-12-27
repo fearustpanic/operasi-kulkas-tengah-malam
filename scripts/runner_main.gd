@@ -5,8 +5,7 @@ const RunnerCatScript = preload("res://scripts/runner_cat.gd")
 const RunnerControlsScript = preload("res://scripts/runner_controls.gd")
 const SideCutsceneScript = preload("res://scripts/side_capture_cutscene.gd")
 const UiFlowScript = preload("res://scripts/ui_flow.gd")
-const PixelSprites = preload("res://scripts/pixel_sprites.gd")
-const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
+const AnimActors = preload("res://scripts/anim_actors.gd")
 
 const GROUND_Y := 598.0
 const CAT_CHASE_X := 425.0
@@ -18,13 +17,6 @@ var controls: CanvasLayer
 var ui_flow: CanvasLayer
 var hud_layer: CanvasLayer
 var hud_art: Node2D
-
-var fish_tex: Dictionary = {}
-var rina_frames: Array[Texture2D] = []
-var merchant_frames: Array[Texture2D] = []
-var warga_frames: Array[Texture2D] = []
-var props_frames: Array[Texture2D] = []
-var items_frames: Array[Texture2D] = []
 
 var game_started: bool = false
 var game_over: bool = false
@@ -86,14 +78,6 @@ var result_btn_retry: Button
 var result_btn_next: Button
 
 func _ready() -> void:
-    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    fish_tex = PixelSprites.make_fish_textures()
-    rina_frames = SheetLoader.load_sheet("rina_sheet", 3, 2)
-    merchant_frames = SheetLoader.load_sheet("pedagang_sheet", 3, 2)
-    warga_frames = SheetLoader.load_sheet("warga_sheet", 3, 2)
-    props_frames = SheetLoader.load_sheet("props_sheet", 3, 2, [0, 1, 3])
-    items_frames = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
-
     SoundManager.set_panic_mode(false)
     SoundManager.play_bgm("cute")
 
@@ -123,7 +107,7 @@ func _ready() -> void:
     _generate_chunks_ahead()
     get_tree().paused = true
 
-func _make_style(bg: Color, border: Color, radius: int = 16, bw: int = 3) -> StyleBoxFlat:
+func _make_style(bg: Color, border: Color, radius: int = 12, bw: int = 3) -> StyleBoxFlat:
     var sb := StyleBoxFlat.new()
     sb.bg_color = bg
     sb.border_color = border
@@ -142,7 +126,7 @@ func _setup_shout_bubble() -> void:
     shout_panel.size = Vector2(265, 38)
     shout_panel.visible = false
     shout_panel.z_index = 14
-    shout_panel.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 8, 3))
+    shout_panel.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#24152E"), 10, 3))
     add_child(shout_panel)
 
     shout_label = Label.new()
@@ -160,7 +144,6 @@ func _setup_hud() -> void:
     add_child(hud_layer)
 
     hud_art = Node2D.new()
-    hud_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     hud_art.draw.connect(_on_hud_draw)
     hud_layer.add_child(hud_art)
 
@@ -175,7 +158,7 @@ func _setup_hud() -> void:
     lbl_dist.size = Vector2(220, 40)
     lbl_dist.add_theme_font_size_override("font_size", 30)
     lbl_dist.add_theme_color_override("font_color", Color("#FFE891"))
-    lbl_dist.add_theme_color_override("font_outline_color", Color("#200B38"))
+    lbl_dist.add_theme_color_override("font_outline_color", Color("#24152E"))
     lbl_dist.add_theme_constant_override("outline_size", 7)
     hud_layer.add_child(lbl_dist)
 
@@ -185,7 +168,7 @@ func _setup_hud() -> void:
     lbl_time.size = Vector2(230, 26)
     lbl_time.add_theme_font_size_override("font_size", 14)
     lbl_time.add_theme_color_override("font_color", Color("#FFF3DE"))
-    lbl_time.add_theme_color_override("font_outline_color", Color("#200B38"))
+    lbl_time.add_theme_color_override("font_outline_color", Color("#24152E"))
     lbl_time.add_theme_constant_override("outline_size", 4)
     hud_layer.add_child(lbl_time)
 
@@ -193,7 +176,7 @@ func _setup_hud() -> void:
     steal_bar_panel.position = Vector2(450, 646)
     steal_bar_panel.size = Vector2(380, 42)
     steal_bar_panel.visible = false
-    steal_bar_panel.add_theme_stylebox_override("panel", _make_style(Color(0.13, 0.08, 0.24, 0.90), Color("#FFE066"), 14, 3))
+    steal_bar_panel.add_theme_stylebox_override("panel", _make_style(Color(0.13, 0.08, 0.24, 0.90), Color("#FFE066"), 12, 3))
     hud_layer.add_child(steal_bar_panel)
 
     var s_lbl := Label.new()
@@ -218,7 +201,7 @@ func _make_hud_num(pos: Vector2) -> Label:
     l.size = Vector2(90, 40)
     l.add_theme_font_size_override("font_size", 28)
     l.add_theme_color_override("font_color", Color.WHITE)
-    l.add_theme_color_override("font_outline_color", Color("#200B38"))
+    l.add_theme_color_override("font_outline_color", Color("#24152E"))
     l.add_theme_constant_override("outline_size", 7)
     hud_layer.add_child(l)
     return l
@@ -237,7 +220,7 @@ func _setup_result_popup() -> void:
     var card := Panel.new()
     card.position = Vector2(320, 145)
     card.size = Vector2(640, 405)
-    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#FF9408"), 30, 5))
+    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#24152E"), 20, 5))
     result_layer.add_child(card)
 
     result_title = Label.new()
@@ -254,7 +237,7 @@ func _setup_result_popup() -> void:
     result_desc.position = Vector2(35, 90)
     result_desc.size = Vector2(570, 175)
     result_desc.add_theme_font_size_override("font_size", 19)
-    result_desc.add_theme_color_override("font_color", Color("#200B38"))
+    result_desc.add_theme_color_override("font_color", Color("#24152E"))
     card.add_child(result_desc)
 
     result_btn_retry = Button.new()
@@ -274,9 +257,9 @@ func _setup_result_popup() -> void:
     card.add_child(result_btn_next)
 
 func _style_popup_btn(btn: Button, bg: Color, hover: Color) -> void:
-    btn.add_theme_stylebox_override("normal", _make_style(bg, Color("#200B38"), 24, 3))
-    btn.add_theme_stylebox_override("hover", _make_style(hover, Color("#200B38"), 24, 3))
-    btn.add_theme_color_override("font_color", Color("#200B38"))
+    btn.add_theme_stylebox_override("normal", _make_style(bg, Color("#24152E"), 14, 4))
+    btn.add_theme_stylebox_override("hover", _make_style(hover, Color("#24152E"), 14, 4))
+    btn.add_theme_color_override("font_color", Color("#24152E"))
     btn.add_theme_font_size_override("font_size", 21)
 
 func _on_mission_ready() -> void:
@@ -427,7 +410,7 @@ func _process_chase_phase(delta: float) -> void:
         SoundManager.play_victory()
         ui_flow.call("show_temp_instruction", "HEBAT! 150m tercapai & Level 2 terbuka - terus lari kejar rekor!", 3.0)
 
-    chaser_offset = 16.0 + sin(anim_t * 1.6) * 14.0
+    chaser_offset = 14.0 + sin(anim_t * 1.6) * 14.0
 
     shout_timer -= delta
     if shout_timer <= 0.0:
@@ -435,7 +418,7 @@ func _process_chase_phase(delta: float) -> void:
         shout_label.text = shout_lines[shout_idx % shout_lines.size()]
         shout_idx += 1
         SoundManager.play_char_voice("merchant")
-    shout_panel.position = Vector2(clampf(65.0 + chaser_offset, 18.0, 420.0), GROUND_Y - 178.0 + sin(anim_t * 10.0) * 3.0)
+    shout_panel.position = Vector2(clampf(65.0 + chaser_offset, 18.0, 420.0), GROUND_Y - 156.0 + sin(anim_t * 10.0) * 3.0)
 
     var prev_bottom: float = cat.position.y + 28.0
     var vy: float = float(cat.get("vel_y"))
@@ -550,7 +533,7 @@ func _trigger_caught_cutscene() -> void:
     var cut := SideCutsceneScript.new()
     add_child(cut)
     cut.connect("cutscene_finished", _show_game_over_popup)
-    cut.call("start_sequence", 125.0 + chaser_offset, cat, GROUND_Y)
+    cut.call("start_sequence", 145.0 + chaser_offset, cat, GROUND_Y)
 
 func _show_game_over_popup() -> void:
     result_title.text = "TERTANGKAP & DITUKAR!"
@@ -591,7 +574,7 @@ func _generate_chunks_ahead() -> void:
         elif pattern == 1:
             obstacles.append({"x": x0 + 150.0, "y": GROUND_Y - 110.0, "w": 130.0, "h": 66.0, "kind": "roadblock", "hit": false})
             for i in range(3):
-                collectibles.append({"x": x0 + 170.0 + float(i) * 44.0, "y": GROUND_Y - 22.0, "kind": "biscuit", "collected": false})
+                collectibles.append({"x": x0 + 170.0 + float(i) * 44.0, "y": GROUND_Y - 20.0, "kind": "biscuit", "collected": false})
             next_spawn_x += 680.0
 
         elif pattern == 2:
@@ -602,10 +585,9 @@ func _generate_chunks_ahead() -> void:
             next_spawn_x += 650.0
 
         elif pattern == 3:
-            # Mobil parkir: camilan HANYA di kolong bawah sebagai pemandu jalur BERGULING!
             obstacles.append({"x": x0 + 135.0, "y": GROUND_Y - 124.0, "w": 170.0, "h": 80.0, "kind": "parked_car", "hit": false})
             for i in range(3):
-                collectibles.append({"x": x0 + 168.0 + float(i) * 48.0, "y": GROUND_Y - 18.0, "kind": "biscuit", "collected": false})
+                collectibles.append({"x": x0 + 168.0 + float(i) * 48.0, "y": GROUND_Y - 20.0, "kind": "biscuit", "collected": false})
             next_spawn_x += 740.0
 
         elif pattern == 4:
@@ -632,18 +614,13 @@ func _cleanup_passed_objects() -> void:
     collectibles = collectibles.filter(func(c: Dictionary) -> bool: return (not bool(c["collected"])) and float(c["x"]) > cut_x)
 
 func _draw() -> void:
-    var outline := Color("#200B38")
-
-    # Jika market_bg sudah dimuat, jalan aspal & trotoar sudah berasal dari latar 16-bit!
-    if not bg_node.call("has_custom_bg"):
-        draw_rect(Rect2(Vector2(0, GROUND_Y), Vector2(1280, 140)), Color("#5C6773"), true)
-        draw_line(Vector2(0, GROUND_Y), Vector2(1280, GROUND_Y), outline, 3.5)
+    var outline := Color("#24152E")
 
     var stall_sx := stall_world_x - scroll_x
     if stall_sx > -280.0 and stall_sx < 1400.0:
-        _draw_starting_two_fish_stall(stall_sx, outline)
+        _draw_starting_stall(stall_sx, outline)
 
-    # Platform atap tenda 16-bit
+    # Platform atap tenda vektor rapi tanpa kaki melayang
     for p_item in platforms:
         var p: Dictionary = p_item
         var sx: float = float(p["x"]) - scroll_x
@@ -651,16 +628,18 @@ func _draw() -> void:
         var sw: float = float(p["w"])
         if sx + sw < -40.0 or sx > 1320.0:
             continue
-        if items_frames.size() >= 5:
-            var pt: Texture2D = items_frames[3] if (int(p["col_idx"]) % 2 == 0) else items_frames[4]
-            draw_rect(Rect2(Vector2(sx + 8.0, sy + 24.0), Vector2(sw - 16.0, 12.0)), Color("#7A4E32"), true)
-            draw_rect(Rect2(Vector2(sx + 8.0, sy + 24.0), Vector2(sw - 16.0, 12.0)), outline, false, 3.0)
-            draw_texture_rect(pt, Rect2(Vector2(sx, sy - 6.0), Vector2(sw, 38.0)), false)
-        else:
-            draw_rect(Rect2(Vector2(sx, sy), Vector2(sw, 22)), Color("#F7C631"), true)
-            draw_rect(Rect2(Vector2(sx, sy), Vector2(sw, 22)), outline, false, 3.0)
+        var c1 := Color("#F7B538") if (int(p["col_idx"]) % 2 == 0) else Color("#20A39E")
+        var c2 := Color("#FFF3D6")
+        AnimActors.draw_outlined_capsule(self, Vector2(sx + 14, sy + 24), Vector2(sx + sw - 14, sy + 24), Color("#8C5A3C"), 16.0, 5.0)
+        var n_st := int(sw / 24.0)
+        var step_w := sw / maxf(1.0, float(n_st))
+        for i in range(n_st):
+            var ax := sx + float(i) * step_w
+            var col := c1 if (i % 2 == 0) else c2
+            draw_rect(Rect2(Vector2(ax, sy), Vector2(step_w, 16)), col, true)
+            draw_circle(Vector2(ax + step_w * 0.5, sy + 16), step_w * 0.5, col)
+        draw_rect(Rect2(Vector2(sx, sy), Vector2(sw, 16)), outline, false, 3.0)
 
-    # Rintangan pasar 16-bit
     for ob_item in obstacles:
         var ob: Dictionary = ob_item
         var ox: float = float(ob["x"]) - scroll_x
@@ -670,23 +649,17 @@ func _draw() -> void:
         if ox + ow < -80.0 or ox > 1360.0:
             continue
         var kind: String = str(ob["kind"])
-        if props_frames.size() >= 6:
-            var cx: float = ox + ow * 0.5
-            if kind == "roadblock":
-                _draw_sprite_grounded(props_frames[1], Vector2(cx, GROUND_Y + 4.0), 120.0)
-            elif kind == "parked_car":
-                _draw_sprite_grounded(props_frames[2], Vector2(cx, GROUND_Y + 6.0), 132.0)
-            elif kind == "watermelon":
-                _draw_sprite_grounded(props_frames[3], Vector2(cx, GROUND_Y + 6.0), 78.0)
-            elif kind == "fish_bucket":
-                _draw_sprite_grounded(props_frames[4], Vector2(cx, GROUND_Y + 6.0), 76.0)
-            else:
-                _draw_sprite_grounded(props_frames[5], Vector2(cx, GROUND_Y + 6.0), 82.0)
+        if kind == "roadblock":
+            _draw_orange_roadblock(ox, oy, ow, outline)
+        elif kind == "parked_car":
+            _draw_parked_car(ox, oy, ow, outline)
+        elif kind == "watermelon":
+            _draw_watermelon_basket(Vector2(ox + ow * 0.5, GROUND_Y), outline)
+        elif kind == "fish_bucket":
+            _draw_fish_bucket(Vector2(ox + ow * 0.5, GROUND_Y), outline)
         else:
-            draw_rect(Rect2(Vector2(ox, oy), Vector2(ow, oh)), Color("#FF6B00"), true)
-            draw_rect(Rect2(Vector2(ox, oy), Vector2(ow, oh)), outline, false, 3.0)
+            _draw_rice_sacks(Vector2(ox + ow * 0.5, GROUND_Y), outline)
 
-    # Koleksi mengambang 16-bit (Ikan Salmon, Ikan Asin, Biskuit Kucing)
     for c_item in collectibles:
         var col: Dictionary = c_item
         if bool(col["collected"]):
@@ -695,90 +668,117 @@ func _draw() -> void:
         if cx < -40.0 or cx > 1320.0:
             continue
         var cy: float = float(col["y"]) + sin(anim_t * 5.0 + float(col["x"]) * 0.02) * 5.0
-        _draw_collectible_icon(self, Vector2(cx, cy), str(col["kind"]), 0.92)
+        var k: String = str(col["kind"])
+        if k == "biscuit":
+            AnimActors.draw_biscuit(self, Vector2(cx, cy), 1.0)
+        else:
+            AnimActors.draw_fish(self, Vector2(cx, cy), k, 0.95, anim_t * 3.0 + float(col["x"]) * 0.02)
 
     if phase == 2 and not game_over:
-        _draw_chaser_crowd(outline)
+        _draw_chaser_crowd()
 
-func _draw_starting_two_fish_stall(sx: float, outline: Color) -> void:
-    if props_frames.size() >= 1:
-        _draw_sprite_grounded(props_frames[0], Vector2(sx, GROUND_Y + 6.0), 192.0)
-    else:
-        draw_rect(Rect2(Vector2(sx - 90, GROUND_Y - 140), Vector2(180, 140)), Color("#B87B4B"), true)
-        draw_rect(Rect2(Vector2(sx - 90, GROUND_Y - 140), Vector2(180, 140)), outline, false, 3.5)
+func _draw_starting_stall(sx: float, outline: Color) -> void:
+    # Tiang & meja lapak ikan 2 tingkat
+    AnimActors.draw_outlined_capsule(self, Vector2(sx - 84, GROUND_Y - 190), Vector2(sx - 84, GROUND_Y - 4), Color("#7A4E32"), 9.0, 4.0)
+    AnimActors.draw_outlined_capsule(self, Vector2(sx + 84, GROUND_Y - 190), Vector2(sx + 84, GROUND_Y - 4), Color("#7A4E32"), 9.0, 4.0)
+    draw_rect(Rect2(Vector2(sx - 92, GROUND_Y - 96), Vector2(184, 96)), Color("#B87B4B"), true)
+    draw_rect(Rect2(Vector2(sx - 92, GROUND_Y - 96), Vector2(184, 96)), outline, false, 3.5)
 
-    # Rak BAWAH: Ikan Asin (biru murah)
-    var b_tex: Texture2D = items_frames[1] if items_frames.size() >= 2 else fish_tex["blue"]
-    draw_texture_rect(b_tex, Rect2(Vector2(sx - 34, GROUND_Y - 62), Vector2(68, 28)), false)
+    # Atap tenda merah-kuning bergelombang
+    for i in range(6):
+        var col := Color("#EE4B3B") if (i % 2 == 0) else Color("#FFD43B")
+        var ax := sx - 96.0 + float(i) * 32.0
+        draw_rect(Rect2(Vector2(ax, GROUND_Y - 208), Vector2(32, 28)), col, true)
+        draw_circle(Vector2(ax + 16, GROUND_Y - 180), 16.0, col)
+    draw_rect(Rect2(Vector2(sx - 96, GROUND_Y - 208), Vector2(192, 28)), outline, false, 3.5)
 
-    # Rak ATAS: Ikan Salmon (merah mahal) berkilau lembut sampai disambar Donat!
+    # Rak BAWAH: Bak es + Ikan Asin (biru murah)
+    draw_rect(Rect2(Vector2(sx - 72, GROUND_Y - 56), Vector2(144, 24)), Color("#D0EBFF"), true)
+    draw_rect(Rect2(Vector2(sx - 72, GROUND_Y - 56), Vector2(144, 24)), outline, false, 2.5)
+    AnimActors.draw_fish(self, Vector2(sx, GROUND_Y - 46), "blue", 1.1, anim_t * 2.0)
+
+    # Rak ATAS: Bak es + Ikan Salmon (merah mahal) berkilau sampai disambar Donat!
+    draw_rect(Rect2(Vector2(sx - 72, GROUND_Y - 108), Vector2(144, 24)), Color("#FFF3BF"), true)
+    draw_rect(Rect2(Vector2(sx - 72, GROUND_Y - 108), Vector2(144, 24)), outline, false, 2.5)
     if not fish_grabbed:
         var pulse := 1.0 + sin(anim_t * 6.0) * 0.12
-        var r_tex: Texture2D = items_frames[0] if items_frames.size() >= 1 else fish_tex["red"]
-        draw_circle(Vector2(sx, GROUND_Y - 96), 34.0 * pulse, Color(1.0, 0.92, 0.45, 0.24))
-        draw_texture_rect(r_tex, Rect2(Vector2(sx - 40, GROUND_Y - 114), Vector2(80, 38)), false)
+        draw_circle(Vector2(sx, GROUND_Y - 114), 34.0 * pulse, Color(1.0, 0.90, 0.40, 0.28))
+        AnimActors.draw_fish(self, Vector2(sx, GROUND_Y - 114), "red", 1.3, anim_t * 3.5)
 
-func _draw_chaser_crowd(outline: Color) -> void:
-    var run_bob := absf(sin(anim_t * 14.0)) * 8.0
+func _draw_orange_roadblock(ox: float, oy: float, ow: float, outline: Color) -> void:
+    # Plang perbaikan jalan oranye dengan kolong bawah lega untuk berguling!
+    AnimActors.draw_outlined_capsule(self, Vector2(ox + 12, oy + 16), Vector2(ox + 6, GROUND_Y - 3), Color("#495057"), 7.0, 4.0)
+    AnimActors.draw_outlined_capsule(self, Vector2(ox + ow - 12, oy + 16), Vector2(ox + ow - 6, GROUND_Y - 3), Color("#495057"), 7.0, 4.0)
+    var blink := 0.55 + 0.45 * absf(sin(anim_t * 8.0 + ox * 0.02))
+    for lx in [ox + 20.0, ox + ow - 20.0]:
+        draw_circle(Vector2(lx, oy), 18.0 * blink, Color(1.0, 0.65, 0.0, 0.30 * blink))
+        draw_circle(Vector2(lx, oy), 8.5, outline)
+        draw_circle(Vector2(lx, oy), 6.0, Color("#FFD43B") if blink > 0.7 else Color("#FF6B00"))
+
+    var board := Rect2(Vector2(ox, oy + 10), Vector2(ow, 50))
+    draw_rect(board, Color("#FF6B00"), true)
+    for sx in range(8, int(ow) - 18, 28):
+        var st := PackedVector2Array([
+            Vector2(ox + float(sx), oy + 12), Vector2(ox + float(sx) + 12, oy + 12),
+            Vector2(ox + float(sx) + 2, oy + 58), Vector2(ox + float(sx) - 8, oy + 58)
+        ])
+        draw_colored_polygon(st, Color("#FFF8EE"))
+    draw_rect(board, outline, false, 3.5)
+
+func _draw_parked_car(ox: float, oy: float, ow: float, outline: Color) -> void:
+    var chassis_bot := GROUND_Y - 44.0
+    draw_rect(Rect2(Vector2(ox + 16, GROUND_Y - 5), Vector2(ow - 32, 7)), Color(0, 0, 0, 0.25), true)
+    for wx in [ox + 26.0, ox + ow - 26.0]:
+        draw_circle(Vector2(wx, GROUND_Y - 19.0), 19.0, outline)
+        draw_circle(Vector2(wx, GROUND_Y - 19.0), 14.5, Color("#2B2D42"))
+        draw_circle(Vector2(wx, GROUND_Y - 19.0), 7.0, Color("#CED4DA"))
+    draw_rect(Rect2(Vector2(ox + 18, oy), Vector2(ow - 38, 42)), Color("#EBF8FF"), true)
+    draw_rect(Rect2(Vector2(ox + 18, oy), Vector2(ow - 38, 42)), outline, false, 3.5)
+    draw_rect(Rect2(Vector2(ox, chassis_bot - 42), Vector2(ow, 42)), Color("#5DA9E9"), true)
+    draw_rect(Rect2(Vector2(ox, chassis_bot - 42), Vector2(ow, 42)), outline, false, 3.5)
+    draw_rect(Rect2(Vector2(ox + 26, oy + 8), Vector2(36, 26)), Color("#233D5A"), true)
+    draw_rect(Rect2(Vector2(ox + 70, oy + 8), Vector2(64, 26)), Color("#233D5A"), true)
+    draw_rect(Rect2(Vector2(ox + 4, chassis_bot - 18), Vector2(ow - 8, 7)), Color("#FF9408"), true)
+    draw_rect(Rect2(Vector2(ox + 2, chassis_bot - 32), Vector2(8, 12)), Color("#FFE066"), true)
+    draw_rect(Rect2(Vector2(ox + ow - 10, chassis_bot - 32), Vector2(8, 12)), Color("#FF595E"), true)
+
+func _draw_watermelon_basket(c: Vector2, outline: Color) -> void:
+    draw_circle(c + Vector2(-12, -38), 17.5, outline)
+    draw_circle(c + Vector2(-12, -38), 14.8, Color("#40C057"))
+    draw_arc(c + Vector2(-12, -38), 10.5, -1.0, 1.4, 10, Color("#2B8A3E"), 3.0, true)
+    draw_circle(c + Vector2(14, -36), 13.5, outline)
+    draw_circle(c + Vector2(14, -36), 11.0, Color("#FF922B"))
+    draw_circle(c + Vector2(3, -47), 10.5, outline)
+    draw_circle(c + Vector2(3, -47), 8.2, Color("#FA5252"))
+    AnimActors.draw_outlined_capsule(self, c + Vector2(-20, -16), c + Vector2(20, -16), Color("#D99B58"), 28.0, 5.0)
+    AnimActors.draw_outlined_capsule(self, c + Vector2(-22, -26), c + Vector2(22, -26), Color("#F2C48D"), 7.0, 4.0)
+
+func _draw_fish_bucket(c: Vector2, outline: Color) -> void:
+    AnimActors.draw_fish(self, c + Vector2(0, -45), "blue", 0.9, anim_t * 2.5)
+    AnimActors.draw_outlined_capsule(self, c + Vector2(-13, -20), c + Vector2(13, -20), Color("#339AF0"), 34.0, 5.0)
+    AnimActors.draw_outlined_capsule(self, c + Vector2(-19, -34), c + Vector2(19, -34), Color("#D0EBFF"), 7.5, 4.0)
+
+func _draw_rice_sacks(c: Vector2, outline: Color) -> void:
+    for off in [Vector2(-16, -18), Vector2(16, -18), Vector2(0, -37)]:
+        draw_set_transform(c + off, 0.0, Vector2(1.25, 0.85))
+        draw_circle(Vector2.ZERO, 19.5, outline)
+        draw_circle(Vector2.ZERO, 16.8, Color("#E9D8A6"))
+        draw_circle(Vector2(0, -4), 9.5, Color("#FFF4D6"))
+        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+        draw_line(c + off + Vector2(-10, -14), c + off + Vector2(10, -14), Color("#CA6702"), 3.0, true)
+
+func _draw_chaser_crowd() -> void:
+    # 3 Pengejar dengan animasi sendi kaki-lutut-lengan 60 FPS!
     var base_x := 142.0 + chaser_offset
-    if warga_frames.size() >= 6 and rina_frames.size() >= 6 and merchant_frames.size() >= 6:
-        var w_tex: Texture2D = warga_frames[3] if (int(anim_t * 7.0) % 2 == 0) else warga_frames[4]
-        _draw_sprite_grounded(w_tex, Vector2(base_x - 74.0, GROUND_Y - run_bob), 108.0)
-        _draw_sprite_grounded(rina_frames[1], Vector2(base_x + 4.0, GROUND_Y - absf(cos(anim_t * 14.0)) * 8.0), 112.0)
-        _draw_sprite_grounded(merchant_frames[2], Vector2(base_x + 86.0, GROUND_Y - run_bob), 114.0)
-        return
-    draw_circle(Vector2(base_x, GROUND_Y - 36.0), 18.0, outline)
-
-func _draw_sprite_grounded(tex: Texture2D, bottom_center: Vector2, target_h: float) -> void:
-    var aspect: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
-    var dw: float = target_h * aspect
-    draw_texture_rect(tex, Rect2(Vector2(bottom_center.x - dw * 0.5, bottom_center.y - target_h + 4.0), Vector2(dw, target_h)), false)
+    var ph := anim_t * 14.5
+    AnimActors.draw_human(self, Vector2(base_x - 68.0, GROUND_Y), "warga", ph + 1.2, false, "run", 0.4, "none", false)
+    AnimActors.draw_human(self, Vector2(base_x + 6.0, GROUND_Y), "rina", ph + 2.4, false, "run", 0.5, "none", false)
+    AnimActors.draw_human(self, Vector2(base_x + 86.0, GROUND_Y), "merchant", ph, false, "run", 0.7, "none", false)
 
 func _on_hud_draw() -> void:
-    # Ikon Hati 16-bit di kiri atas
     for i in range(max_hp):
-        var h_pos := Vector2(54.0 + float(i) * 56.0, 42.0)
-        if items_frames.size() >= 6:
-            var h_tint := Color.WHITE if i < hp else Color(0.25, 0.28, 0.42, 0.65)
-            var ht: Texture2D = items_frames[5]
-            var hasp: float = float(ht.get_width()) / maxf(1.0, float(ht.get_height()))
-            var hh: float = 38.0
-            var hw: float = hh * hasp
-            hud_art.draw_texture_rect(ht, Rect2(h_pos - Vector2(hw * 0.5, hh * 0.5), Vector2(hw, hh)), false, h_tint)
-        else:
-            hud_art.draw_circle(h_pos, 16.0, Color("#FF5C77") if i < hp else Color("#283655"))
+        AnimActors.draw_heart(hud_art, Vector2(54.0 + float(i) * 54.0, 42.0), i < hp, 1.05)
 
-    # 3 Ikon Koleksi 16-bit di kanan atas
-    _draw_collectible_icon(hud_art, Vector2(782, 42), "red", 1.0)
-    _draw_collectible_icon(hud_art, Vector2(940, 42), "blue", 1.0)
-    _draw_collectible_icon(hud_art, Vector2(1092, 42), "biscuit", 1.0)
-
-func _draw_collectible_icon(canvas: Node2D, pos: Vector2, kind: String, sc: float) -> void:
-    if items_frames.size() >= 3:
-        if kind == "red":
-            var rt: Texture2D = items_frames[0]
-            var r_h: float = 30.0 * sc
-            var r_w: float = r_h * (float(rt.get_width()) / maxf(1.0, float(rt.get_height())))
-            canvas.draw_texture_rect(rt, Rect2(pos - Vector2(r_w * 0.5, r_h * 0.5), Vector2(r_w, r_h)), false)
-        elif kind == "blue":
-            var bt: Texture2D = items_frames[1]
-            var b_h: float = 26.0 * sc
-            var b_w: float = b_h * (float(bt.get_width()) / maxf(1.0, float(bt.get_height())))
-            canvas.draw_texture_rect(bt, Rect2(pos - Vector2(b_w * 0.5, b_h * 0.5), Vector2(b_w, b_h)), false)
-        else:
-            var kt: Texture2D = items_frames[2]
-            var k_h: float = 36.0 * sc
-            var k_w: float = k_h * (float(kt.get_width()) / maxf(1.0, float(kt.get_height())))
-            canvas.draw_texture_rect(kt, Rect2(pos - Vector2(k_w * 0.5, k_h * 0.5), Vector2(k_w, k_h)), false)
-        return
-
-    if kind == "red":
-        var sz := Vector2(58, 26) * sc
-        canvas.draw_texture_rect(fish_tex["red"], Rect2(pos - sz * 0.5, sz), false)
-    elif kind == "blue":
-        var sz := Vector2(54, 22) * sc
-        canvas.draw_texture_rect(fish_tex["blue"], Rect2(pos - sz * 0.5, sz), false)
-    else:
-        canvas.draw_circle(pos, 12.0 * sc, Color("#FFD43B"))
-
-
+    AnimActors.draw_fish(hud_art, Vector2(782, 42), "red", 0.92, anim_t * 2.0)
+    AnimActors.draw_fish(hud_art, Vector2(942, 42), "blue", 0.92, anim_t * 2.0)
+    AnimActors.draw_biscuit(hud_art, Vector2(1092, 42), 1.05)

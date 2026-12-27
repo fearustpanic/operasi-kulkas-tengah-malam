@@ -2,8 +2,7 @@ extends CanvasLayer
 
 signal mission_ready
 
-const PixelSprites = preload("res://scripts/pixel_sprites.gd")
-const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
+const AnimActors = preload("res://scripts/anim_actors.gd")
 
 enum State { LOADING, TITLE, SETTINGS, STORY, HIDDEN }
 
@@ -21,12 +20,6 @@ var current_mood: String = "hungry"
 var bg_art_node: Node2D
 var fg_art_node: Node2D
 var stars: Array[Vector3] = []
-var cat_tex: Dictionary = {}
-var donat_sheet: Array[Texture2D] = []
-var items_sheet: Array[Texture2D] = []
-var menu_bg_tex: Texture2D = null
-var fish_tex: Dictionary = {}
-var cached_skin: int = -1
 
 var title_container: Control
 var settings_container: Control
@@ -46,19 +39,12 @@ var toast_tween: Tween
 func _ready() -> void:
     layer = 25
     process_mode = Node.PROCESS_MODE_ALWAYS
-    fish_tex = PixelSprites.make_fish_textures()
-    items_sheet = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
-    menu_bg_tex = SheetLoader.load_single_texture("market_bg")
-    _refresh_cat_tex()
 
-    # Bintang KHUSUS di langit bagian paling atas (y=12..120) agar tidak menimpa bangunan, judul, atau kucing!
-    for i in range(26):
-        stars.append(Vector3(randf_range(30.0, 1250.0), randf_range(12.0, 118.0), randf_range(0.0, TAU)))
+    for i in range(28):
+        stars.append(Vector3(randf_range(30.0, 1250.0), randf_range(16.0, 180.0), randf_range(0.0, TAU)))
 
-    # Layer latar belakang menu (selalu menutup gameplay di belakang Setting/Title/Story!)
     bg_art_node = Node2D.new()
     bg_art_node.z_index = -1
-    bg_art_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     bg_art_node.draw.connect(_on_bg_draw)
     add_child(bg_art_node)
 
@@ -67,10 +53,8 @@ func _ready() -> void:
     _build_story_ui()
     _build_toast_ui()
 
-    # Layer depan untuk maskot Donat di Loading / Title / Settings / Story
     fg_art_node = Node2D.new()
     fg_art_node.z_index = 5
-    fg_art_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     fg_art_node.draw.connect(_on_fg_draw)
     add_child(fg_art_node)
 
@@ -81,12 +65,6 @@ func _ready() -> void:
         _start_level_story()
     else:
         _enter_state(State.TITLE)
-
-func _refresh_cat_tex() -> void:
-    if cached_skin != GameState.cat_skin_index:
-        cached_skin = GameState.cat_skin_index
-        donat_sheet = SheetLoader.load_donat_skin(cached_skin)
-        cat_tex = PixelSprites.make_cat_textures(GameState.get_cat_palette())
 
 func _make_style(bg: Color, border: Color, radius: int = 12, border_w: int = 4) -> StyleBoxFlat:
     var sb := StyleBoxFlat.new()
@@ -125,7 +103,7 @@ func _build_title_ui() -> void:
     title_lbl.size = Vector2(800, 150)
     title_lbl.add_theme_font_size_override("font_size", 54)
     title_lbl.add_theme_color_override("font_color", Color("#FFE891"))
-    title_lbl.add_theme_color_override("font_outline_color", Color("#200B38"))
+    title_lbl.add_theme_color_override("font_outline_color", Color("#24152E"))
     title_lbl.add_theme_constant_override("outline_size", 10)
     title_container.add_child(title_lbl)
 
@@ -136,7 +114,7 @@ func _build_title_ui() -> void:
     sub_lbl.size = Vector2(600, 36)
     sub_lbl.add_theme_font_size_override("font_size", 21)
     sub_lbl.add_theme_color_override("font_color", Color("#FFF3D6"))
-    sub_lbl.add_theme_color_override("font_outline_color", Color("#200B38"))
+    sub_lbl.add_theme_color_override("font_outline_color", Color("#24152E"))
     sub_lbl.add_theme_constant_override("outline_size", 5)
     title_container.add_child(sub_lbl)
 
@@ -144,7 +122,7 @@ func _build_title_ui() -> void:
     start_btn.text = "MULAI MAIN"
     start_btn.position = Vector2(355, 528)
     start_btn.size = Vector2(270, 72)
-    _style_button(start_btn, Color("#FF9408"), Color("#FFB03B"), Color("#200B38"), Color("#200B38"), 24)
+    _style_button(start_btn, Color("#FF9408"), Color("#FFB03B"), Color("#24152E"), Color("#24152E"), 24)
     start_btn.pressed.connect(func():
         SoundManager.play_mount()
         _start_level_story()
@@ -155,7 +133,7 @@ func _build_title_ui() -> void:
     set_btn.text = "SETTING WARNA"
     set_btn.position = Vector2(655, 528)
     set_btn.size = Vector2(270, 72)
-    _style_button(set_btn, Color("#8AB4F8"), Color("#B8D4FF"), Color("#200B38"), Color("#200B38"), 22)
+    _style_button(set_btn, Color("#8AB4F8"), Color("#B8D4FF"), Color("#24152E"), Color("#24152E"), 22)
     set_btn.pressed.connect(func():
         SoundManager.play_tick()
         _refresh_settings_ui()
@@ -171,7 +149,7 @@ func _build_settings_ui() -> void:
     var card := Panel.new()
     card.position = Vector2(240, 92)
     card.size = Vector2(800, 538)
-    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 16, 5))
+    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#24152E"), 16, 5))
     settings_container.add_child(card)
 
     var hdr := Label.new()
@@ -180,7 +158,7 @@ func _build_settings_ui() -> void:
     hdr.position = Vector2(50, 24)
     hdr.size = Vector2(700, 44)
     hdr.add_theme_font_size_override("font_size", 28)
-    hdr.add_theme_color_override("font_color", Color("#200B38"))
+    hdr.add_theme_color_override("font_color", Color("#24152E"))
     card.add_child(hdr)
 
     skin_name_lbl = Label.new()
@@ -202,11 +180,10 @@ func _build_settings_ui() -> void:
         btn.size = Vector2(206, 50)
         var base_c: Color = sk["base"]
         var spot_c: Color = sk["spot"]
-        _style_button(btn, base_c, base_c.lightened(0.12), spot_c, Color("#200B38"), 17)
+        _style_button(btn, base_c, base_c.lightened(0.12), spot_c, Color("#24152E"), 17)
         var captured_idx: int = i
         btn.pressed.connect(func():
             GameState.cat_skin_index = captured_idx
-            _refresh_cat_tex()
             SoundManager.play_meow()
             _refresh_settings_ui()
         )
@@ -217,7 +194,7 @@ func _build_settings_ui() -> void:
     done_btn.text = "SIMPAN & KEMBALI"
     done_btn.position = Vector2(250, 456)
     done_btn.size = Vector2(300, 58)
-    _style_button(done_btn, Color("#69DB7C"), Color("#8CE99A"), Color("#200B38"), Color("#200B38"), 20)
+    _style_button(done_btn, Color("#69DB7C"), Color("#8CE99A"), Color("#24152E"), Color("#24152E"), 20)
     done_btn.pressed.connect(func():
         SoundManager.play_mount()
         _enter_state(State.TITLE)
@@ -225,13 +202,12 @@ func _build_settings_ui() -> void:
     card.add_child(done_btn)
 
 func _refresh_settings_ui() -> void:
-    _refresh_cat_tex()
     var pal: Dictionary = GameState.get_cat_palette()
     skin_name_lbl.text = "Pilihan Aktif: %s" % str(pal["name"])
     for i in range(skin_buttons.size()):
         var sk: Dictionary = GameState.cat_skins[i]
         var base_c: Color = sk["base"]
-        var border_c: Color = Color("#200B38") if i == GameState.cat_skin_index else sk["spot"]
+        var border_c: Color = Color("#24152E") if i == GameState.cat_skin_index else sk["spot"]
         var bw: int = 5 if i == GameState.cat_skin_index else 3
         skin_buttons[i].add_theme_stylebox_override("normal", _make_style(base_c, border_c, 10, bw))
     fg_art_node.queue_redraw()
@@ -244,7 +220,7 @@ func _build_story_ui() -> void:
     var lvl_badge := Panel.new()
     lvl_badge.position = Vector2(410, 112)
     lvl_badge.size = Vector2(460, 48)
-    lvl_badge.add_theme_stylebox_override("panel", _make_style(Color("#FF9408"), Color("#200B38"), 12, 4))
+    lvl_badge.add_theme_stylebox_override("panel", _make_style(Color("#FF9408"), Color("#24152E"), 12, 4))
     story_container.add_child(lvl_badge)
 
     story_level_lbl = Label.new()
@@ -252,13 +228,13 @@ func _build_story_ui() -> void:
     story_level_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     story_level_lbl.size = Vector2(460, 48)
     story_level_lbl.add_theme_font_size_override("font_size", 21)
-    story_level_lbl.add_theme_color_override("font_color", Color("#200B38"))
+    story_level_lbl.add_theme_color_override("font_color", Color("#24152E"))
     lvl_badge.add_child(story_level_lbl)
 
     var card := Panel.new()
     card.position = Vector2(190, 430)
     card.size = Vector2(900, 215)
-    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 16, 5))
+    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#24152E"), 16, 5))
     story_container.add_child(card)
 
     story_speaker_lbl = Label.new()
@@ -273,14 +249,14 @@ func _build_story_ui() -> void:
     story_text_lbl.size = Vector2(820, 95)
     story_text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
     story_text_lbl.add_theme_font_size_override("font_size", 22)
-    story_text_lbl.add_theme_color_override("font_color", Color("#200B38"))
+    story_text_lbl.add_theme_color_override("font_color", Color("#24152E"))
     card.add_child(story_text_lbl)
 
     story_next_btn = Button.new()
     story_next_btn.text = "LANJUT >>"
     story_next_btn.position = Vector2(675, 148)
     story_next_btn.size = Vector2(195, 48)
-    _style_button(story_next_btn, Color("#FFE66D"), Color("#FFF099"), Color("#200B38"), Color("#200B38"), 19)
+    _style_button(story_next_btn, Color("#FFE66D"), Color("#FFF099"), Color("#24152E"), Color("#24152E"), 19)
     story_next_btn.pressed.connect(_on_story_next)
     card.add_child(story_next_btn)
 
@@ -363,7 +339,6 @@ func _on_story_next() -> void:
 
 func _process(delta: float) -> void:
     anim_t += delta
-    _refresh_cat_tex()
 
     if state == State.LOADING:
         load_progress = minf(1.0, load_progress + delta * 0.42)
@@ -395,96 +370,60 @@ func _process(delta: float) -> void:
 func _on_bg_draw() -> void:
     if state == State.HIDDEN:
         return
-    # Selalu tutup gameplay di belakang Loading, Title, Settings, dan Story!
-    if menu_bg_tex != null:
-        bg_art_node.draw_texture_rect(menu_bg_tex, Rect2(Vector2.ZERO, Vector2(1280, 720)), false, Color("#6A84B8"))
-        var dim_a: float = 0.62 if state == State.SETTINGS else 0.46
-        bg_art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.06, 0.09, 0.20, dim_a), true)
-    else:
-        bg_art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color("#14284B"), true)
-
+    # Backdrop malam cozy bersih yang menutup gameplay di belakang layar menu/setting
+    var top_c := Color("#132242")
+    var bot_c := Color("#2B4A78")
+    for i in range(10):
+        var t := float(i) / 9.0
+        bg_art_node.draw_rect(Rect2(Vector2(0, float(i) * 72.0), Vector2(1280, 74.0)), top_c.lerp(bot_c, t), true)
     for s in stars:
         var tw := 0.35 + 0.65 * absf(sin(anim_t * 2.4 + s.z))
-        bg_art_node.draw_rect(Rect2(Vector2(s.x, s.y), Vector2(3, 3)), Color(1.0, 0.96, 0.80, tw * 0.85), true)
+        bg_art_node.draw_circle(Vector2(s.x, s.y), 1.5 + tw * 1.4, Color(1.0, 0.96, 0.80, tw * 0.85))
+    # Bulan sabit lembut di kanan atas
+    bg_art_node.draw_circle(Vector2(1110, 108), 38.0, Color("#FFF3B0"))
+    bg_art_node.draw_circle(Vector2(1126, 98), 32.0, top_c.lerp(bot_c, 0.16))
 
 func _on_fg_draw() -> void:
+    var pal: Dictionary = GameState.get_cat_palette()
+    var is_calico := (GameState.cat_skin_index == 4)
+    var blink := fmod(anim_t, 3.2) > 3.06
+
     if state == State.LOADING:
-        _draw_loading_scene()
+        # Donat BENAR-BENAR BERLARI (4 kaki mengayuh!) mengejar Ikan Salmon gantung!
+        var track_y := 428.0
+        fg_art_node.draw_line(Vector2(380, track_y), Vector2(900, track_y), Color("#1A2D4F"), 10.0, true)
+        AnimActors.draw_donat(fg_art_node, Vector2(560, track_y - 42), Vector2(1.45, 1.45), 0.0, "run", anim_t * 14.0, pal, "none", blink, 0.45, is_calico)
+
+        var sway := sin(anim_t * 4.5) * 14.0
+        var fish_pos := Vector2(725.0 + sway, 345.0 + cos(anim_t * 4.5) * 7.0)
+        fg_art_node.draw_line(Vector2(725.0, 195.0), fish_pos, Color("#FFF8EE"), 2.5, true)
+        AnimActors.draw_fish(fg_art_node, fish_pos, "red", 1.35, anim_t * 4.0)
+
+        var bar_y := 520.0
+        fg_art_node.draw_rect(Rect2(Vector2(416, bar_y - 14), Vector2(448, 28)), Color("#24152E"), true)
+        fg_art_node.draw_rect(Rect2(Vector2(422, bar_y - 9), Vector2(436.0 * load_progress, 18)), Color("#FF9408"), true)
+
     elif state == State.TITLE:
-        _draw_title_mascot()
+        # Bayangan pijakan & Donat bernapas santai sambil mengibas ekor + 2 ikan melambai
+        fg_art_node.draw_set_transform(Vector2(640, 444), 0.0, Vector2(2.2, 0.45))
+        fg_art_node.draw_circle(Vector2.ZERO, 48.0, Color(0.05, 0.08, 0.18, 0.50))
+        fg_art_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+        AnimActors.draw_donat(fg_art_node, Vector2(630, 392), Vector2(1.75, 1.75), 0.0, "idle", anim_t * 4.0, pal, "none", blink, 0.0, is_calico)
+        AnimActors.draw_fish(fg_art_node, Vector2(815, 368 + sin(anim_t * 3.8) * 7.0), "red", 1.35, anim_t * 3.5)
+        AnimActors.draw_fish(fg_art_node, Vector2(455, 376 + cos(anim_t * 3.5) * 7.0), "blue", 1.35, anim_t * 3.2)
+
     elif state == State.SETTINGS:
-        var center := Vector2(640, 262)
-        fg_art_node.draw_circle(center, 78.0, Color("#200B38"))
+        # Preview Donat BERLARI AKTIF agar pemain melihat langsung animasi warna barunya!
+        var center := Vector2(640, 260)
+        fg_art_node.draw_circle(center, 78.0, Color("#24152E"))
         fg_art_node.draw_circle(center, 73.0, Color("#2D6A9F"))
-        var bob := sin(anim_t * 5.0) * 3.5
-        if donat_sheet.size() >= 6:
-            var d_tex: Texture2D = donat_sheet[0]
-            var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 96.0
-            var dw: float = dh * asp
-            fg_art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + bob), Vector2(dw, dh)), false)
-        else:
-            var tex: Texture2D = cat_tex["idle"]
-            fg_art_node.draw_texture_rect(tex, Rect2(center + Vector2(-60, -52 + bob), Vector2(120, 96)), false)
+        AnimActors.draw_donat(fg_art_node, center + Vector2(-4, 6), Vector2(1.38, 1.38), 0.0, "run", anim_t * 11.0, pal, "none", blink, 0.0, is_calico)
+
     elif state == State.STORY:
-        _draw_story_portrait()
-
-func _draw_loading_scene() -> void:
-    var bounce := absf(sin(anim_t * 7.0)) * 18.0
-    if donat_sheet.size() >= 6:
-        var d_tex: Texture2D = donat_sheet[1]
-        var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-        fg_art_node.draw_texture_rect(d_tex, Rect2(Vector2(485, 290 - bounce), Vector2(126.0 * asp, 126.0)), false)
-    else:
-        var tex: Texture2D = cat_tex["run1"]
-        fg_art_node.draw_texture_rect(tex, Rect2(Vector2(500, 300 - bounce), Vector2(144, 114)), false)
-
-    var sway := sin(anim_t * 4.5) * 16.0
-    var fish_pos := Vector2(740.0 + sway, 325.0 + cos(anim_t * 4.5) * 8.0)
-    fg_art_node.draw_line(Vector2(740.0, 175.0), fish_pos, Color("#FFF8EE"), 3.0)
-    var r_tex: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
-    var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
-    fg_art_node.draw_texture_rect(r_tex, Rect2(fish_pos + Vector2(-46, -22), Vector2(44.0 * r_asp, 44.0)), false)
-
-    var bar_y := 520.0
-    fg_art_node.draw_rect(Rect2(Vector2(416, bar_y - 14), Vector2(448, 28)), Color("#200B38"), true)
-    fg_art_node.draw_rect(Rect2(Vector2(422, bar_y - 9), Vector2(436.0 * load_progress, 18)), Color("#FF9408"), true)
-
-func _draw_title_mascot() -> void:
-    # Alas bayangan lembut di bawah Donat agar tampak menapak rapi (tidak melayang canggung di atas atap)
-    fg_art_node.draw_set_transform(Vector2(640, 448), 0.0, Vector2(2.3, 0.55))
-    fg_art_node.draw_circle(Vector2.ZERO, 54.0, Color(0.06, 0.08, 0.18, 0.55))
-    fg_art_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-    var bob := sin(anim_t * 4.0) * 5.0
-    if donat_sheet.size() >= 6:
-        var d_tex: Texture2D = donat_sheet[0]
-        var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-        var dh: float = 148.0
-        var dw: float = dh * asp
-        fg_art_node.draw_texture_rect(d_tex, Rect2(Vector2(640.0 - dw * 0.5, 304.0 + bob), Vector2(dw, dh)), false)
-    else:
-        fg_art_node.draw_texture_rect(cat_tex["idle"], Rect2(Vector2(552, 304 + bob), Vector2(176, 140)), false)
-
-    var r_tex: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
-    var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
-    fg_art_node.draw_texture_rect(r_tex, Rect2(Vector2(780, 344 + sin(anim_t * 4.2) * 7.0), Vector2(44.0 * r_asp, 44.0)), false)
-
-    var b_tex: Texture2D = items_sheet[1] if items_sheet.size() >= 2 else fish_tex["blue"]
-    var b_asp: float = float(b_tex.get_width()) / maxf(1.0, float(b_tex.get_height()))
-    fg_art_node.draw_texture_rect(b_tex, Rect2(Vector2(398, 352 + cos(anim_t * 3.8) * 7.0), Vector2(36.0 * b_asp, 36.0)), false)
-
-func _draw_story_portrait() -> void:
-    var center := Vector2(640, 295)
-    fg_art_node.draw_circle(center, 102.0, Color("#200B38"))
-    fg_art_node.draw_circle(center, 95.0, Color("#2D6A9F"))
-    var talk_bob := -absf(sin(anim_t * 14.0)) * 8.0 if is_speaking_now else sin(anim_t * 3.0) * 2.5
-    if donat_sheet.size() >= 6:
-        var s_idx: int = 5 if current_mood == "hungry" else (2 if current_mood == "happy" else 0)
-        var d_tex: Texture2D = donat_sheet[s_idx]
-        var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-        var dh: float = 122.0
-        var dw: float = dh * asp
-        fg_art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + talk_bob), Vector2(dw, dh)), false)
-    else:
-        fg_art_node.draw_texture_rect(cat_tex["idle"], Rect2(center + Vector2(-72, -58 + talk_bob), Vector2(144, 114)), false)
+        # Potret Donat dengan mulut & kepala bergerak selaras saat berbicara!
+        var center := Vector2(640, 295)
+        fg_art_node.draw_circle(center, 102.0, Color("#24152E"))
+        fg_art_node.draw_circle(center, 95.0, Color("#2D6A9F"))
+        var m_open := absf(sin(anim_t * 18.0)) * 0.9 if is_speaking_now else 0.0
+        var st := "sulky" if (current_mood == "hungry" and not is_speaking_now) else "idle"
+        AnimActors.draw_donat(fg_art_node, center + Vector2(-8, 10), Vector2(1.65, 1.65), 0.0, st, anim_t * 6.0, pal, "none", blink, m_open, is_calico)
