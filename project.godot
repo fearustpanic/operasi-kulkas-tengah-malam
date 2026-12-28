@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="Operasi Kulkas Tengah Malam"
+config/name="Operasi Salmon Pasar Kota"
 run/main_scene="res://scenes/main_level.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
@@ -60,4 +60,5 @@ renderer/rendering_method.mobile="gl_compatibility"
 [audio]
 
 general/text_to_speech=true
+
 

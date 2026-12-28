@@ -24,7 +24,7 @@ static func load_sheet(base_name: String, cols: int = 3, rows: int = 2, inner_cl
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
-    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, inner_clear_cells, crop_top_ratios, false, 210)
+    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, inner_clear_cells, crop_top_ratios, false, 210, false)
     var frames: Array[Texture2D] = []
     for im in images:
         frames.append(ImageTexture.create_from_image(im))
@@ -32,12 +32,13 @@ static func load_sheet(base_name: String, cols: int = 3, rows: int = 2, inner_cl
     GameState.sprite_cache[cache_key] = frames
     return frames
 
-static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2, target_cell_w: int = 210) -> Array[Texture2D]:
-    var cache_key := "anim_%s_%dx%d_%d" % [base_name, cols, rows, target_cell_w]
+static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2, target_cell_w: int = 210, deep_clean_blue: bool = false) -> Array[Texture2D]:
+    var cache_key := "anim_%s_%dx%d_%d_%s" % [base_name, cols, rows, target_cell_w, str(deep_clean_blue)]
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
-    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, [], {}, true, target_cell_w)
+    var inner_cells: Array = [0, 1, 2, 3, 4, 5] if deep_clean_blue else []
+    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, inner_cells, {}, true, target_cell_w, deep_clean_blue)
     var frames: Array[Texture2D] = []
     for im in images:
         frames.append(ImageTexture.create_from_image(im))
@@ -50,7 +51,7 @@ static func load_exchange_cutscene() -> Array[Texture2D]:
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
-    var images: Array[Image] = _extract_sheet_images("exchange_cutscene_sheet", 3, 2, [0, 1, 2, 3, 4, 5], {}, true, 360)
+    var images: Array[Image] = _extract_sheet_images("exchange_cutscene_sheet", 3, 2, [0, 1, 2, 3, 4, 5], {}, true, 360, false)
     var frames: Array[Texture2D] = []
     for im in images:
         frames.append(ImageTexture.create_from_image(im))
@@ -58,7 +59,7 @@ static func load_exchange_cutscene() -> Array[Texture2D]:
     GameState.sprite_cache[cache_key] = frames
     return frames
 
-static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner_clear_cells: Array, crop_top_ratios: Dictionary, uniform_anim_bounds: bool, target_cell_w: int) -> Array[Image]:
+static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner_clear_cells: Array, crop_top_ratios: Dictionary, uniform_anim_bounds: bool, target_cell_w: int, deep_clean_blue: bool) -> Array[Image]:
     var result: Array[Image] = []
     var found_path: String = _find_asset_path(base_name)
     if found_path == "":
@@ -93,7 +94,7 @@ static func _extract_sheet_images(base_name: String, cols: int, rows: int, inner
             var target_h: int = maxi(1, int(round(float(target_w) * float(ch) / float(cw))))
             cell.resize(target_w, target_h, Image.INTERPOLATE_NEAREST)
             var clear_inner: bool = inner_clear_cells.has(cell_idx)
-            _strip_outer_background(cell, clear_inner)
+            _strip_outer_background(cell, clear_inner, deep_clean_blue)
             cleaned_cells.append(cell)
             used_rects.append(cell.get_used_rect())
             cell_idx += 1
@@ -145,10 +146,10 @@ static func _find_asset_path(base_name: String) -> String:
             return abs_path
     return ""
 
-static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> void:
+static func _strip_outer_background(img: Image, clear_inner_pockets: bool, deep_clean_blue: bool) -> void:
     var w: int = img.get_width()
     var h: int = img.get_height()
-    var bg: Color = (img.get_pixel(2, 2) + img.get_pixel(w - 3, 2) + img.get_pixel(2, h - 3) + img.get_pixel(w - 3, h - 3)) * 0.25
+    var bg: Color = (img.get_pixel(3, 3) + img.get_pixel(w - 4, 3) + img.get_pixel(3, h - 4) + img.get_pixel(w - 4, h - 4)) * 0.25
     var is_chroma_green: bool = (bg.g > 0.75 and bg.r < 0.25 and bg.b < 0.25)
 
     var visited := PackedByteArray()
@@ -175,7 +176,7 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
             visited[right_i] = 1
             queue.append(right_i)
 
-    var thresh_sq: float = 0.045 if is_chroma_green else 0.018
+    var thresh_sq: float = 0.045 if is_chroma_green else (0.042 if deep_clean_blue else 0.018)
     var head: int = 0
     while head < queue.size():
         var idx: int = queue[head]
@@ -186,6 +187,13 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
         var is_bg: bool = false
         if is_chroma_green:
             is_bg = ((col.g - maxf(col.r, col.b)) > 0.38 and col.g > 0.55)
+        elif deep_clean_blue:
+            var dr: float = col.r - bg.r
+            var dg: float = col.g - bg.g
+            var db: float = col.b - bg.b
+            var dist_sq: float = dr * dr + dg * dg + db * db
+            # Hapus latar biru & bayangan biru latar di sekitar Donat tanpa menyentuh outline gelap
+            is_bg = (dist_sq <= thresh_sq) or (col.b > col.g + 0.05 and col.b > col.r + 0.14 and col.v > 0.24)
         else:
             var dr: float = col.r - bg.r
             var dg: float = col.g - bg.g
@@ -225,6 +233,13 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                 if is_chroma_green:
                     if (c.g - maxf(c.r, c.b)) > 0.42 and c.g > 0.58:
                         img.set_pixel(x, y, Color(0, 0, 0, 0))
+                elif deep_clean_blue:
+                    var dr: float = c.r - bg.r
+                    var dg: float = c.g - bg.g
+                    var db: float = c.b - bg.b
+                    var is_blue_pocket: bool = (dr * dr + dg * dg + db * db) <= 0.032 or (c.b > c.g + 0.06 and c.b > c.r + 0.15 and c.v > 0.24)
+                    if is_blue_pocket:
+                        img.set_pixel(x, y, Color(0, 0, 0, 0))
                 else:
                     var dr: float = c.r - bg.r
                     var dg: float = c.g - bg.g
@@ -232,22 +247,33 @@ static func _strip_outer_background(img: Image, clear_inner_pockets: bool) -> vo
                     if (dr * dr + dg * dg + db * db) <= 0.007:
                         img.set_pixel(x, y, Color(0, 0, 0, 0))
 
-    for y in range(1, h - 1):
-        for x in range(1, w - 1):
-            var c: Color = img.get_pixel(x, y)
-            if c.a < 0.1 or c.v < 0.26:
-                continue
-            var near_trans: bool = (
-                img.get_pixel(x - 1, y).a < 0.1 or img.get_pixel(x + 1, y).a < 0.1 or
-                img.get_pixel(x, y - 1).a < 0.1 or img.get_pixel(x, y + 1).a < 0.1
-            )
-            if near_trans:
-                if is_chroma_green:
-                    if (c.g - maxf(c.r, c.b)) > 0.25 and c.g > 0.45:
-                        img.set_pixel(x, y, Color(0, 0, 0, 0))
-                else:
-                    var dr: float = c.r - bg.r
-                    var dg: float = c.g - bg.g
-                    var db: float = c.b - bg.b
-                    if (dr * dr + dg * dg + db * db) <= 0.024:
-                        img.set_pixel(x, y, Color(0, 0, 0, 0))
+    var fringe_passes: int = 2 if deep_clean_blue else 1
+    for _pass in range(fringe_passes):
+        var to_clear: Array[Vector2i] = []
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                var c: Color = img.get_pixel(x, y)
+                if c.a < 0.1 or c.v < 0.25:
+                    continue
+                var near_trans: bool = (
+                    img.get_pixel(x - 1, y).a < 0.1 or img.get_pixel(x + 1, y).a < 0.1 or
+                    img.get_pixel(x, y - 1).a < 0.1 or img.get_pixel(x, y + 1).a < 0.1
+                )
+                if near_trans:
+                    if is_chroma_green:
+                        if (c.g - maxf(c.r, c.b)) > 0.25 and c.g > 0.45:
+                            to_clear.append(Vector2i(x, y))
+                    elif deep_clean_blue:
+                        var dr: float = c.r - bg.r
+                        var dg: float = c.g - bg.g
+                        var db: float = c.b - bg.b
+                        if (dr * dr + dg * dg + db * db) <= 0.060 or (c.b > c.g + 0.03 and c.b > c.r + 0.08):
+                            to_clear.append(Vector2i(x, y))
+                    else:
+                        var dr: float = c.r - bg.r
+                        var dg: float = c.g - bg.g
+                        var db: float = c.b - bg.b
+                        if (dr * dr + dg * dg + db * db) <= 0.024:
+                            to_clear.append(Vector2i(x, y))
+        for pt in to_clear:
+            img.set_pixel(pt.x, pt.y, Color(0, 0, 0, 0))

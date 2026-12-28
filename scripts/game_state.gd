@@ -4,7 +4,6 @@ const SAVE_PATH := "user://donat_save.cfg"
 
 var best_distance: int = 0
 var best_score: int = 0
-var loading_done: bool = false
 var skip_title_once: bool = false
 var sprite_cache: Dictionary = {}
 
@@ -35,17 +34,22 @@ func get_story_lines() -> Array:
     return [
         {
             "speaker": "Donat (12 kg)",
+            "mood": "happy",
+            "text": "Hari ini Kak Rina mengajakku jalan-jalan ke Pasar Ikan Tamimaru! Dari jauh saja, aroma ikan segarnya sudah bikin perutku keroncongan."
+        },
+        {
+            "speaker": "Donat (12 kg)",
             "mood": "hungry",
-            "text": "Kak Rina mengajakku jalan ke Pasar Ikan Tamimaru, tapi hanya mau membelikanku Ikan Asin murah!"
+            "text": "Eh, tapi Kak Rina bilang aku sedang diet, jadi aku cuma boleh makan Ikan Asin murah... Padahal di rak atas lapak ada Ikan Salmon merah raksasa!"
         },
         {
             "speaker": "Donat (12 kg)",
             "mood": "sneaky",
-            "text": "Padahal di rak atas ada Ikan Salmon merah super mahal yang warnanya berkilau menggiurkan sekali!"
+            "text": "Mumpung Pak Pedagang dan Kak Rina sedang lengah, aku akan melompat menyambar Ikan Salmon itu lalu kabur sekuat tenaga!"
         },
         {
             "speaker": "Donat (12 kg)",
-            "mood": "happy",
-            "text": "Aku mau melompat mencuri Ikan Salmon itu lalu kabur sejauh mungkin! Jangan sampai tertangkap atau ditukar Ikan Asin!"
+            "mood": "chase",
+            "text": "Lompati keranjang buah & karung beras, lalu berguling di kolong mobil dan plang jalan! Jangan sampai tertangkap atau Salmonku ditukar Ikan Asin!"
         }
     ]

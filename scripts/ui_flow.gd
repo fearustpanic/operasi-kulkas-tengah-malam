@@ -2,32 +2,26 @@ extends CanvasLayer
 
 signal mission_ready
 
-const PixelSprites = preload("res://scripts/pixel_sprites.gd")
 const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
-enum State { LOADING, TITLE, STORY, HIDDEN }
+enum State { TITLE, STORY, HIDDEN }
 
-var state: int = State.LOADING
+var state: int = State.TITLE
 var anim_t: float = 0.0
-var load_progress: float = 0.0
 
 var story_lines: Array = []
 var story_idx: int = 0
 var char_progress: float = 0.0
 var last_voiced_idx: int = -1
-var current_mood: String = "hungry"
+var current_mood: String = "happy"
 
 var bg_art_node: Node2D
 var fg_art_node: Node2D
 var stars: Array[Vector3] = []
 var donat_poses: Array[Texture2D] = []
-var donat_run: Array[Texture2D] = []
 var donat_eat: Array[Texture2D] = []
-var items_sheet: Array[Texture2D] = []
 var menu_bg_tex: Texture2D = null
-var fish_tex: Dictionary = {}
 
-# Urutan frame animasi makan ikan agar terlihat santai & lucu (jeda sejenak di awal & akhir)
 var eat_sequence: Array[int] = [0, 0, 1, 2, 3, 4, 5, 5]
 
 var title_container: Control
@@ -45,12 +39,10 @@ var toast_tween: Tween
 func _ready() -> void:
     layer = 25
     process_mode = Node.PROCESS_MODE_ALWAYS
-    fish_tex = PixelSprites.make_fish_textures()
-    items_sheet = SheetLoader.load_sheet("items_sheet", 3, 2, [3, 4], {3: 0.39, 4: 0.39})
     menu_bg_tex = SheetLoader.load_single_texture("market_bg")
     donat_poses = SheetLoader.load_sheet("donat_sheet", 3, 2)
-    donat_run = SheetLoader.load_anim_sheet("donat_run_anim", 3, 2)
-    donat_eat = SheetLoader.load_anim_sheet("donat_eat_anim", 3, 2, 280)
+    # Aktifkan deep_clean_blue = true agar latar biru & sela dalam donat_eat_anim 100% transparan bersih!
+    donat_eat = SheetLoader.load_anim_sheet("donat_eat_anim", 3, 2, 280, true)
 
     for i in range(26):
         stars.append(Vector3(randf_range(30.0, 1250.0), randf_range(12.0, 118.0), randf_range(0.0, TAU)))
@@ -71,9 +63,8 @@ func _ready() -> void:
     fg_art_node.draw.connect(_on_fg_draw)
     add_child(fg_art_node)
 
-    if not GameState.loading_done:
-        _enter_state(State.LOADING)
-    elif GameState.skip_title_once:
+    # Langsung ke Home (tanpa layar loading!)
+    if GameState.skip_title_once:
         GameState.skip_title_once = false
         _start_story()
     else:
@@ -124,7 +115,7 @@ func _build_title_ui() -> void:
     rec_badge.add_child(title_record_lbl)
 
     var title_lbl := Label.new()
-    title_lbl.text = "OPERASI KULKAS\nTENGAH MALAM"
+    title_lbl.text = "OPERASI SALMON\nPASAR KOTA"
     title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title_lbl.position = Vector2(240, 56)
     title_lbl.size = Vector2(800, 145)
@@ -135,10 +126,10 @@ func _build_title_ui() -> void:
     title_container.add_child(title_lbl)
 
     var sub_lbl := Label.new()
-    sub_lbl.text = "~ Petualangan Donat di Pasar Ikan ~"
+    sub_lbl.text = "~ Aksi Donat Si Kucing Gembul Mencuri Salmon ~"
     sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    sub_lbl.position = Vector2(340, 202)
-    sub_lbl.size = Vector2(600, 36)
+    sub_lbl.position = Vector2(300, 202)
+    sub_lbl.size = Vector2(680, 36)
     sub_lbl.add_theme_font_size_override("font_size", 21)
     sub_lbl.add_theme_color_override("font_color", Color("#FFF3D6"))
     sub_lbl.add_theme_color_override("font_outline_color", Color("#200B38"))
@@ -294,14 +285,7 @@ func _on_story_next() -> void:
 func _process(delta: float) -> void:
     anim_t += delta
 
-    if state == State.LOADING:
-        load_progress = minf(1.0, load_progress + delta * 0.42)
-        bg_art_node.queue_redraw()
-        fg_art_node.queue_redraw()
-        if load_progress >= 1.0:
-            GameState.loading_done = true
-            _enter_state(State.TITLE)
-    elif state == State.TITLE:
+    if state == State.TITLE:
         bg_art_node.queue_redraw()
         fg_art_node.queue_redraw()
     elif state == State.STORY:
@@ -332,30 +316,10 @@ func _on_bg_draw() -> void:
         bg_art_node.draw_rect(Rect2(Vector2(s.x, s.y), Vector2(3, 3)), Color(1.0, 0.96, 0.80, tw * 0.85), true)
 
 func _on_fg_draw() -> void:
-    if state == State.LOADING:
-        var fi: int = int(anim_t * 10.0) % 6
-        var d_tex: Texture2D = donat_run[fi] if donat_run.size() >= 6 else (donat_poses[0] if donat_poses.size() >= 1 else null)
-        if d_tex != null:
-            var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 128.0
-            var dw: float = dh * asp
-            fg_art_node.draw_texture_rect(d_tex, Rect2(Vector2(550.0 - dw * 0.5, 428.0 - dh), Vector2(dw, dh)), false)
-
-        var sway := sin(anim_t * 4.5) * 14.0
-        var fish_pos := Vector2(738.0 + sway, 338.0 + cos(anim_t * 4.5) * 7.0)
-        fg_art_node.draw_line(Vector2(738.0, 180.0), fish_pos, Color("#FFF8EE"), 3.0)
-        var r_tex: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
-        var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
-        fg_art_node.draw_texture_rect(r_tex, Rect2(fish_pos + Vector2(-46, -22), Vector2(44.0 * r_asp, 44.0)), false)
-
-        var bar_y := 520.0
-        fg_art_node.draw_rect(Rect2(Vector2(416, bar_y - 14), Vector2(448, 28)), Color("#200B38"), true)
-        fg_art_node.draw_rect(Rect2(Vector2(422, bar_y - 9), Vector2(436.0 * load_progress, 18)), Color("#FF9408"), true)
-
-    elif state == State.TITLE:
-        # Scene Home: Donat duduk lahap memakan Ikan Salmon di piring kayu!
-        fg_art_node.draw_set_transform(Vector2(640, 480), 0.0, Vector2(3.1, 0.52))
-        fg_art_node.draw_circle(Vector2.ZERO, 58.0, Color(0.05, 0.07, 0.16, 0.56))
+    if state == State.TITLE:
+        # Bayangan pijakan tipis di bawah Donat & piring
+        fg_art_node.draw_set_transform(Vector2(640, 476), 0.0, Vector2(2.6, 0.42))
+        fg_art_node.draw_circle(Vector2.ZERO, 48.0, Color(0.04, 0.06, 0.14, 0.45))
         fg_art_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
         if donat_eat.size() >= 6:
@@ -363,9 +327,9 @@ func _on_fg_draw() -> void:
             var eat_frame: int = eat_sequence[seq_idx]
             var e_tex: Texture2D = donat_eat[eat_frame]
             var asp: float = float(e_tex.get_width()) / maxf(1.0, float(e_tex.get_height()))
-            var dh: float = 205.0
+            var dh: float = 196.0
             var dw: float = dh * asp
-            fg_art_node.draw_texture_rect(e_tex, Rect2(Vector2(640.0 - dw * 0.5, 488.0 - dh), Vector2(dw, dh)), false)
+            fg_art_node.draw_texture_rect(e_tex, Rect2(Vector2(640.0 - dw * 0.5, 482.0 - dh), Vector2(dw, dh)), false)
         elif donat_poses.size() >= 1:
             var d_tex: Texture2D = donat_poses[0]
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
@@ -378,7 +342,13 @@ func _on_fg_draw() -> void:
         fg_art_node.draw_circle(center, 102.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 95.0, Color("#2D6A9F"))
         if donat_poses.size() >= 6:
-            var s_idx: int = 5 if current_mood == "hungry" else (2 if current_mood == "happy" else 0)
+            var s_idx: int = 0
+            if current_mood == "hungry":
+                s_idx = 5
+            elif current_mood == "sneaky":
+                s_idx = 2
+            elif current_mood == "chase":
+                s_idx = 1
             var d_tex: Texture2D = donat_poses[s_idx]
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
             var dh: float = 128.0
