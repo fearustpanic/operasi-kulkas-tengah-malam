@@ -5,7 +5,7 @@ signal mission_ready
 const PixelSprites = preload("res://scripts/pixel_sprites.gd")
 const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
-enum State { LOADING, TITLE, SHOP, STORY, HIDDEN }
+enum State { LOADING, TITLE, STORY, HIDDEN }
 
 var state: int = State.LOADING
 var anim_t: float = 0.0
@@ -22,23 +22,18 @@ var fg_art_node: Node2D
 var stars: Array[Vector3] = []
 var donat_poses: Array[Texture2D] = []
 var donat_run: Array[Texture2D] = []
-var donat_acc_idle: Array[Texture2D] = []
+var donat_eat: Array[Texture2D] = []
 var items_sheet: Array[Texture2D] = []
 var menu_bg_tex: Texture2D = null
 var fish_tex: Dictionary = {}
 
-var title_container: Control
-var title_points_lbl: Label
+# Urutan frame animasi makan ikan agar terlihat santai & lucu (jeda sejenak di awal & akhir)
+var eat_sequence: Array[int] = [0, 0, 1, 2, 3, 4, 5, 5]
 
-var shop_container: Control
-var shop_points_lbl: Label
-var shop_info_lbl: Label
-var shop_action_btn: Button
-var shop_item_buttons: Array[Button] = []
-var shop_selected_idx: int = 0
+var title_container: Control
+var title_record_lbl: Label
 
 var story_container: Control
-var story_level_lbl: Label
 var story_speaker_lbl: Label
 var story_text_lbl: Label
 var story_next_btn: Button
@@ -55,7 +50,7 @@ func _ready() -> void:
     menu_bg_tex = SheetLoader.load_single_texture("market_bg")
     donat_poses = SheetLoader.load_sheet("donat_sheet", 3, 2)
     donat_run = SheetLoader.load_anim_sheet("donat_run_anim", 3, 2)
-    donat_acc_idle = SheetLoader.load_sheet("donat_acc_idle_sheet", 3, 2)
+    donat_eat = SheetLoader.load_anim_sheet("donat_eat_anim", 3, 2, 280)
 
     for i in range(26):
         stars.append(Vector3(randf_range(30.0, 1250.0), randf_range(12.0, 118.0), randf_range(0.0, TAU)))
@@ -67,7 +62,6 @@ func _ready() -> void:
     add_child(bg_art_node)
 
     _build_title_ui()
-    _build_shop_ui()
     _build_story_ui()
     _build_toast_ui()
 
@@ -79,22 +73,11 @@ func _ready() -> void:
 
     if not GameState.loading_done:
         _enter_state(State.LOADING)
-    elif GameState.open_shop_once:
-        GameState.open_shop_once = false
-        _refresh_shop_ui()
-        _enter_state(State.SHOP)
     elif GameState.skip_title_once:
         GameState.skip_title_once = false
-        _start_level_story()
+        _start_story()
     else:
         _enter_state(State.TITLE)
-
-func _get_cat_portrait_tex(acc_idx: int) -> Texture2D:
-    if acc_idx >= 0 and acc_idx < donat_acc_idle.size():
-        return donat_acc_idle[acc_idx]
-    if donat_poses.size() >= 1:
-        return donat_poses[0]
-    return null
 
 func _make_style(bg: Color, border: Color, radius: int = 12, border_w: int = 4) -> StyleBoxFlat:
     var sb := StyleBoxFlat.new()
@@ -126,25 +109,25 @@ func _build_title_ui() -> void:
     title_container.size = Vector2(1280, 720)
     add_child(title_container)
 
-    var pts_badge := Panel.new()
-    pts_badge.position = Vector2(1010, 24)
-    pts_badge.size = Vector2(240, 46)
-    pts_badge.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 12, 3))
-    title_container.add_child(pts_badge)
+    var rec_badge := Panel.new()
+    rec_badge.position = Vector2(930, 22)
+    rec_badge.size = Vector2(320, 44)
+    rec_badge.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 12, 3))
+    title_container.add_child(rec_badge)
 
-    title_points_lbl = Label.new()
-    title_points_lbl.size = Vector2(240, 46)
-    title_points_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title_points_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    title_points_lbl.add_theme_font_size_override("font_size", 19)
-    title_points_lbl.add_theme_color_override("font_color", Color("#D96B27"))
-    pts_badge.add_child(title_points_lbl)
+    title_record_lbl = Label.new()
+    title_record_lbl.size = Vector2(320, 44)
+    title_record_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title_record_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    title_record_lbl.add_theme_font_size_override("font_size", 17)
+    title_record_lbl.add_theme_color_override("font_color", Color("#D96B27"))
+    rec_badge.add_child(title_record_lbl)
 
     var title_lbl := Label.new()
     title_lbl.text = "OPERASI KULKAS\nTENGAH MALAM"
     title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title_lbl.position = Vector2(240, 66)
-    title_lbl.size = Vector2(800, 150)
+    title_lbl.position = Vector2(240, 56)
+    title_lbl.size = Vector2(800, 145)
     title_lbl.add_theme_font_size_override("font_size", 54)
     title_lbl.add_theme_color_override("font_color", Color("#FFE891"))
     title_lbl.add_theme_color_override("font_outline_color", Color("#200B38"))
@@ -152,9 +135,9 @@ func _build_title_ui() -> void:
     title_container.add_child(title_lbl)
 
     var sub_lbl := Label.new()
-    sub_lbl.text = "~ Misi Curi Ikan Salmon di Pasar Kota ~"
+    sub_lbl.text = "~ Petualangan Donat di Pasar Ikan ~"
     sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    sub_lbl.position = Vector2(340, 214)
+    sub_lbl.position = Vector2(340, 202)
     sub_lbl.size = Vector2(600, 36)
     sub_lbl.add_theme_font_size_override("font_size", 21)
     sub_lbl.add_theme_color_override("font_color", Color("#FFF3D6"))
@@ -164,153 +147,14 @@ func _build_title_ui() -> void:
 
     var start_btn := Button.new()
     start_btn.text = "MULAI MAIN"
-    start_btn.position = Vector2(340, 526)
-    start_btn.size = Vector2(280, 72)
-    _style_button(start_btn, Color("#FF9408"), Color("#FFB03B"), Color("#200B38"), Color("#200B38"), 23)
+    start_btn.position = Vector2(490, 536)
+    start_btn.size = Vector2(300, 74)
+    _style_button(start_btn, Color("#FF9408"), Color("#FFB03B"), Color("#200B38"), Color("#200B38"), 25)
     start_btn.pressed.connect(func():
         SoundManager.play_mount()
-        _start_level_story()
+        _start_story()
     )
     title_container.add_child(start_btn)
-
-    var shop_btn := Button.new()
-    shop_btn.text = "TOKO AKSESORIS"
-    shop_btn.position = Vector2(660, 526)
-    shop_btn.size = Vector2(280, 72)
-    _style_button(shop_btn, Color("#FFE066"), Color("#FFF099"), Color("#200B38"), Color("#200B38"), 21)
-    shop_btn.pressed.connect(func():
-        SoundManager.play_tick()
-        _refresh_shop_ui()
-        _enter_state(State.SHOP)
-    )
-    title_container.add_child(shop_btn)
-
-func _build_shop_ui() -> void:
-    shop_container = Control.new()
-    shop_container.size = Vector2(1280, 720)
-    add_child(shop_container)
-
-    var card := Panel.new()
-    card.position = Vector2(180, 62)
-    card.size = Vector2(920, 596)
-    card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 16, 5))
-    shop_container.add_child(card)
-
-    var hdr := Label.new()
-    hdr.text = "TOKO AKSESORIS DONAT"
-    hdr.position = Vector2(36, 22)
-    hdr.size = Vector2(460, 44)
-    hdr.add_theme_font_size_override("font_size", 28)
-    hdr.add_theme_color_override("font_color", Color("#200B38"))
-    card.add_child(hdr)
-
-    shop_points_lbl = Label.new()
-    shop_points_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    shop_points_lbl.position = Vector2(560, 24)
-    shop_points_lbl.size = Vector2(320, 40)
-    shop_points_lbl.add_theme_font_size_override("font_size", 24)
-    shop_points_lbl.add_theme_color_override("font_color", Color("#D96B27"))
-    card.add_child(shop_points_lbl)
-
-    shop_info_lbl = Label.new()
-    shop_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    shop_info_lbl.position = Vector2(120, 272)
-    shop_info_lbl.size = Vector2(680, 36)
-    shop_info_lbl.add_theme_font_size_override("font_size", 21)
-    shop_info_lbl.add_theme_color_override("font_color", Color("#200B38"))
-    card.add_child(shop_info_lbl)
-
-    shop_item_buttons.clear()
-    for i in range(GameState.accessories.size()):
-        var col_i: int = i % 3
-        var row_i: int = i / 3
-        var btn := Button.new()
-        btn.position = Vector2(46 + col_i * 282, 322 + row_i * 86)
-        btn.size = Vector2(262, 70)
-        var captured_i: int = i
-        btn.pressed.connect(func():
-            shop_selected_idx = captured_i
-            SoundManager.play_tick()
-            _refresh_shop_ui()
-        )
-        card.add_child(btn)
-        shop_item_buttons.append(btn)
-
-    shop_action_btn = Button.new()
-    shop_action_btn.position = Vector2(170, 508)
-    shop_action_btn.size = Vector2(270, 62)
-    shop_action_btn.pressed.connect(_on_shop_action_pressed)
-    card.add_child(shop_action_btn)
-
-    var back_btn := Button.new()
-    back_btn.text = "KEMBALI"
-    back_btn.position = Vector2(480, 508)
-    back_btn.size = Vector2(270, 62)
-    _style_button(back_btn, Color("#8AB4F8"), Color("#B8D4FF"), Color("#200B38"), Color("#200B38"), 21)
-    back_btn.pressed.connect(func():
-        SoundManager.play_mount()
-        _enter_state(State.TITLE)
-    )
-    card.add_child(back_btn)
-
-func _refresh_shop_ui() -> void:
-    shop_points_lbl.text = "Poin Kamu: %d" % GameState.total_points
-    for i in range(shop_item_buttons.size()):
-        var acc: Dictionary = GameState.accessories[i]
-        var unlocked: bool = GameState.is_accessory_unlocked(i)
-        var equipped: bool = (GameState.equipped_accessory == i)
-        var status_txt: String = "DIPAKAI" if equipped else ("DIMILIKI" if unlocked else "%d Poin" % int(acc["price"]))
-        shop_item_buttons[i].text = "%s\n(%s)" % [str(acc["name"]), status_txt]
-
-        var bg_c := Color("#FFE8CC")
-        if equipped:
-            bg_c = Color("#D3F9D8")
-        elif unlocked:
-            bg_c = Color("#E7F5FF")
-        var border_c := Color("#D62246") if i == shop_selected_idx else Color("#200B38")
-        var bw := 5 if i == shop_selected_idx else 3
-        _style_button(shop_item_buttons[i], bg_c, bg_c.lightened(0.08), border_c, Color("#200B38"), 16)
-        shop_item_buttons[i].add_theme_stylebox_override("normal", _make_style(bg_c, border_c, 12, bw))
-
-    var sel: Dictionary = GameState.accessories[shop_selected_idx]
-    var sel_unlocked: bool = GameState.is_accessory_unlocked(shop_selected_idx)
-    var sel_equipped: bool = (GameState.equipped_accessory == shop_selected_idx)
-    var sel_price: int = int(sel["price"])
-
-    if sel_equipped:
-        shop_info_lbl.text = "Preview: %s (Sedang Dipakai Donat!)" % str(sel["name"])
-        shop_action_btn.text = "LEPAS AKSESORIS"
-        _style_button(shop_action_btn, Color("#FFA8A8"), Color("#FFC9C9"), Color("#200B38"), Color("#200B38"), 19)
-    elif sel_unlocked:
-        shop_info_lbl.text = "Preview: %s (Sudah Kamu Miliki)" % str(sel["name"])
-        shop_action_btn.text = "PAKAI SEKARANG"
-        _style_button(shop_action_btn, Color("#69DB7C"), Color("#8CE99A"), Color("#200B38"), Color("#200B38"), 20)
-    elif GameState.total_points >= sel_price:
-        shop_info_lbl.text = "Preview: %s - Harga %d Poin (Poin Cukup!)" % [str(sel["name"]), sel_price]
-        shop_action_btn.text = "BELI (%d Poin)" % sel_price
-        _style_button(shop_action_btn, Color("#FFE066"), Color("#FFF099"), Color("#200B38"), Color("#200B38"), 20)
-    else:
-        var kurang: int = sel_price - GameState.total_points
-        shop_info_lbl.text = "Preview: %s - Butuh %d poin lagi!" % [str(sel["name"]), kurang]
-        shop_action_btn.text = "POIN KURANG (%d)" % sel_price
-        _style_button(shop_action_btn, Color("#CED4DA"), Color("#DEE2E6"), Color("#495057"), Color("#495057"), 18)
-
-    fg_art_node.queue_redraw()
-
-func _on_shop_action_pressed() -> void:
-    if GameState.equipped_accessory == shop_selected_idx:
-        GameState.equip_accessory(-1)
-        SoundManager.play_tick()
-    elif GameState.is_accessory_unlocked(shop_selected_idx):
-        GameState.equip_accessory(shop_selected_idx)
-        SoundManager.play_meow()
-    else:
-        if GameState.buy_accessory(shop_selected_idx):
-            SoundManager.play_victory()
-            SoundManager.play_meow()
-        else:
-            SoundManager.play_hurt()
-    _refresh_shop_ui()
 
 func _build_story_ui() -> void:
     story_container = Control.new()
@@ -328,19 +172,20 @@ func _build_story_ui() -> void:
     )
     story_container.add_child(story_menu_btn)
 
-    var lvl_badge := Panel.new()
-    lvl_badge.position = Vector2(410, 112)
-    lvl_badge.size = Vector2(460, 48)
-    lvl_badge.add_theme_stylebox_override("panel", _make_style(Color("#FF9408"), Color("#200B38"), 12, 4))
-    story_container.add_child(lvl_badge)
+    var header_badge := Panel.new()
+    header_badge.position = Vector2(410, 112)
+    header_badge.size = Vector2(460, 48)
+    header_badge.add_theme_stylebox_override("panel", _make_style(Color("#FF9408"), Color("#200B38"), 12, 4))
+    story_container.add_child(header_badge)
 
-    story_level_lbl = Label.new()
-    story_level_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    story_level_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    story_level_lbl.size = Vector2(460, 48)
-    story_level_lbl.add_theme_font_size_override("font_size", 21)
-    story_level_lbl.add_theme_color_override("font_color", Color("#200B38"))
-    lvl_badge.add_child(story_level_lbl)
+    var header_lbl := Label.new()
+    header_lbl.text = "PASAR IKAN TAMIMARU"
+    header_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    header_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    header_lbl.size = Vector2(460, 48)
+    header_lbl.add_theme_font_size_override("font_size", 21)
+    header_lbl.add_theme_color_override("font_color", Color("#200B38"))
+    header_badge.add_child(header_lbl)
 
     var card := Panel.new()
     card.position = Vector2(190, 430)
@@ -405,19 +250,17 @@ func show_temp_instruction(msg: String, duration: float = 3.0) -> void:
 func _enter_state(new_state: int) -> void:
     state = new_state
     title_container.visible = (state == State.TITLE)
-    shop_container.visible = (state == State.SHOP)
     story_container.visible = (state == State.STORY)
     bg_art_node.visible = (state != State.HIDDEN)
     fg_art_node.visible = (state != State.HIDDEN)
-    if title_points_lbl != null:
-        title_points_lbl.text = "Total Poin: %d" % GameState.total_points
+    if title_record_lbl != null:
+        title_record_lbl.text = "Rekor: %dm  |  Skor: %d" % [GameState.best_distance, GameState.best_score]
     bg_art_node.queue_redraw()
     fg_art_node.queue_redraw()
 
-func _start_level_story() -> void:
-    story_lines = GameState.get_level_story(GameState.current_level)
+func _start_story() -> void:
+    story_lines = GameState.get_story_lines()
     story_idx = 0
-    story_level_lbl.text = GameState.get_level_title(GameState.current_level)
     _load_story_line()
     _enter_state(State.STORY)
 
@@ -428,7 +271,7 @@ func _load_story_line() -> void:
     story_text_lbl.text = ""
     char_progress = 0.0
     last_voiced_idx = -1
-    story_next_btn.text = "MULAI MISI!" if story_idx == story_lines.size() - 1 else "LANJUT >>"
+    story_next_btn.text = "MULAI!" if story_idx == story_lines.size() - 1 else "LANJUT >>"
     SoundManager.play_bgm("cute")
     SoundManager.play_meow()
 
@@ -458,7 +301,7 @@ func _process(delta: float) -> void:
         if load_progress >= 1.0:
             GameState.loading_done = true
             _enter_state(State.TITLE)
-    elif state == State.TITLE or state == State.SHOP:
+    elif state == State.TITLE:
         bg_art_node.queue_redraw()
         fg_art_node.queue_redraw()
     elif state == State.STORY:
@@ -480,8 +323,7 @@ func _on_bg_draw() -> void:
         return
     if menu_bg_tex != null:
         bg_art_node.draw_texture_rect(menu_bg_tex, Rect2(Vector2.ZERO, Vector2(1280, 720)), false, Color("#6A84B8"))
-        var dim_a: float = 0.64 if state == State.SHOP else 0.46
-        bg_art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.06, 0.09, 0.20, dim_a), true)
+        bg_art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.06, 0.09, 0.20, 0.48), true)
     else:
         bg_art_node.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color("#14284B"), true)
 
@@ -490,9 +332,9 @@ func _on_bg_draw() -> void:
         bg_art_node.draw_rect(Rect2(Vector2(s.x, s.y), Vector2(3, 3)), Color(1.0, 0.96, 0.80, tw * 0.85), true)
 
 func _on_fg_draw() -> void:
-    var fi: int = int(anim_t * 10.0) % 6
     if state == State.LOADING:
-        var d_tex: Texture2D = donat_run[fi] if donat_run.size() >= 6 else _get_cat_portrait_tex(-1)
+        var fi: int = int(anim_t * 10.0) % 6
+        var d_tex: Texture2D = donat_run[fi] if donat_run.size() >= 6 else (donat_poses[0] if donat_poses.size() >= 1 else null)
         if d_tex != null:
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
             var dh: float = 128.0
@@ -511,45 +353,33 @@ func _on_fg_draw() -> void:
         fg_art_node.draw_rect(Rect2(Vector2(422, bar_y - 9), Vector2(436.0 * load_progress, 18)), Color("#FF9408"), true)
 
     elif state == State.TITLE:
-        fg_art_node.draw_set_transform(Vector2(640, 448), 0.0, Vector2(2.3, 0.55))
-        fg_art_node.draw_circle(Vector2.ZERO, 54.0, Color(0.06, 0.08, 0.18, 0.55))
+        # Scene Home: Donat duduk lahap memakan Ikan Salmon di piring kayu!
+        fg_art_node.draw_set_transform(Vector2(640, 480), 0.0, Vector2(3.1, 0.52))
+        fg_art_node.draw_circle(Vector2.ZERO, 58.0, Color(0.05, 0.07, 0.16, 0.56))
         fg_art_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-        var d_tex: Texture2D = _get_cat_portrait_tex(GameState.equipped_accessory)
-        if d_tex != null:
-            var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 152.0
+        if donat_eat.size() >= 6:
+            var seq_idx: int = int(anim_t * 2.6) % eat_sequence.size()
+            var eat_frame: int = eat_sequence[seq_idx]
+            var e_tex: Texture2D = donat_eat[eat_frame]
+            var asp: float = float(e_tex.get_width()) / maxf(1.0, float(e_tex.get_height()))
+            var dh: float = 205.0
             var dw: float = dh * asp
-            fg_art_node.draw_texture_rect(d_tex, Rect2(Vector2(640.0 - dw * 0.5, 444.0 - dh), Vector2(dw, dh)), false)
-
-        var r_tex: Texture2D = items_sheet[0] if items_sheet.size() >= 2 else fish_tex["red"]
-        var r_asp: float = float(r_tex.get_width()) / maxf(1.0, float(r_tex.get_height()))
-        fg_art_node.draw_texture_rect(r_tex, Rect2(Vector2(780, 344 + sin(anim_t * 4.2) * 7.0), Vector2(44.0 * r_asp, 44.0)), false)
-
-        var b_tex: Texture2D = items_sheet[1] if items_sheet.size() >= 2 else fish_tex["blue"]
-        var b_asp: float = float(b_tex.get_width()) / maxf(1.0, float(b_tex.get_height()))
-        fg_art_node.draw_texture_rect(b_tex, Rect2(Vector2(398, 352 + cos(anim_t * 3.8) * 7.0), Vector2(36.0 * b_asp, 36.0)), false)
-
-    elif state == State.SHOP:
-        var center := Vector2(640, 226)
-        fg_art_node.draw_circle(center, 86.0, Color("#200B38"))
-        fg_art_node.draw_circle(center, 80.0, Color("#2D6A9F"))
-        var d_tex: Texture2D = _get_cat_portrait_tex(shop_selected_idx)
-        if d_tex != null:
+            fg_art_node.draw_texture_rect(e_tex, Rect2(Vector2(640.0 - dw * 0.5, 488.0 - dh), Vector2(dw, dh)), false)
+        elif donat_poses.size() >= 1:
+            var d_tex: Texture2D = donat_poses[0]
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
-            var dh: float = 122.0
+            var dh: float = 156.0
             var dw: float = dh * asp
-            fg_art_node.draw_texture_rect(d_tex, Rect2(center + Vector2(-dw * 0.5, -dh * 0.5 + 6.0), Vector2(dw, dh)), false)
+            fg_art_node.draw_texture_rect(d_tex, Rect2(Vector2(640.0 - dw * 0.5, 476.0 - dh), Vector2(dw, dh)), false)
 
     elif state == State.STORY:
         var center := Vector2(640, 295)
         fg_art_node.draw_circle(center, 102.0, Color("#200B38"))
         fg_art_node.draw_circle(center, 95.0, Color("#2D6A9F"))
-        var d_tex: Texture2D = _get_cat_portrait_tex(GameState.equipped_accessory)
-        if GameState.equipped_accessory < 0 and donat_poses.size() >= 6:
+        if donat_poses.size() >= 6:
             var s_idx: int = 5 if current_mood == "hungry" else (2 if current_mood == "happy" else 0)
-            d_tex = donat_poses[s_idx]
-        if d_tex != null:
+            var d_tex: Texture2D = donat_poses[s_idx]
             var asp: float = float(d_tex.get_width()) / maxf(1.0, float(d_tex.get_height()))
             var dh: float = 128.0
             var dw: float = dh * asp

@@ -32,12 +32,12 @@ static func load_sheet(base_name: String, cols: int = 3, rows: int = 2, inner_cl
     GameState.sprite_cache[cache_key] = frames
     return frames
 
-static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2) -> Array[Texture2D]:
-    var cache_key := "anim_%s_%dx%d" % [base_name, cols, rows]
+static func load_anim_sheet(base_name: String, cols: int = 3, rows: int = 2, target_cell_w: int = 210) -> Array[Texture2D]:
+    var cache_key := "anim_%s_%dx%d_%d" % [base_name, cols, rows, target_cell_w]
     if GameState.sprite_cache.has(cache_key):
         return GameState.sprite_cache[cache_key]
 
-    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, [], {}, true, 210)
+    var images: Array[Image] = _extract_sheet_images(base_name, cols, rows, [], {}, true, target_cell_w)
     var frames: Array[Texture2D] = []
     for im in images:
         frames.append(ImageTexture.create_from_image(im))

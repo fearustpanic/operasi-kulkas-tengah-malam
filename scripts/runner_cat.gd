@@ -26,9 +26,6 @@ var dust_particles: CPUParticles2D
 var pose_frames: Array[Texture2D] = []
 var run_empty_frames: Array[Texture2D] = []
 var run_salmon_frames: Array[Texture2D] = []
-var acc_idle_frames: Array[Texture2D] = []
-var acc_salmon_run_frames: Array[Texture2D] = []
-var cached_acc_idx: int = -99
 
 const GRAVITY := 1750.0
 const JUMP_FORCE := -685.0
@@ -40,8 +37,6 @@ func _ready() -> void:
     pose_frames = SheetLoader.load_sheet("donat_sheet", 3, 2)
     run_empty_frames = SheetLoader.load_anim_sheet("donat_run_anim", 3, 2)
     run_salmon_frames = SheetLoader.load_anim_sheet("donat_salmon_run_anim", 3, 2)
-    acc_idle_frames = SheetLoader.load_sheet("donat_acc_idle_sheet", 3, 2)
-    _refresh_accessory_if_needed()
 
     dust_particles = CPUParticles2D.new()
     dust_particles.position = Vector2(-10, 28)
@@ -58,15 +53,6 @@ func _ready() -> void:
     dust_particles.scale_amount_max = 9.0
     dust_particles.color = Color("#FFF0D9")
     add_child(dust_particles)
-
-func _refresh_accessory_if_needed() -> void:
-    if cached_acc_idx != GameState.equipped_accessory:
-        cached_acc_idx = GameState.equipped_accessory
-        if cached_acc_idx >= 0 and cached_acc_idx < GameState.accessories.size():
-            var sheet_name: String = str(GameState.accessories[cached_acc_idx]["run_sheet"])
-            acc_salmon_run_frames = SheetLoader.load_anim_sheet(sheet_name, 3, 2)
-        else:
-            acc_salmon_run_frames = []
 
 func set_carried_fish(kind: String) -> void:
     carried_fish = kind
@@ -138,8 +124,6 @@ func get_hitbox() -> Rect2:
     return Rect2(position + Vector2(-24, -22), Vector2(48, 50))
 
 func _process(delta: float) -> void:
-    _refresh_accessory_if_needed()
-
     if is_captured:
         visual_scale = Vector2.ONE
         queue_redraw()
@@ -163,26 +147,11 @@ func _process(delta: float) -> void:
     visual_scale = visual_scale.lerp(Vector2.ONE, 12.0 * delta)
     queue_redraw()
 
-func _get_active_salmon_run() -> Array[Texture2D]:
-    if GameState.equipped_accessory >= 0 and acc_salmon_run_frames.size() >= 6:
-        return acc_salmon_run_frames
-    return run_salmon_frames
-
-func _get_active_idle_tex() -> Texture2D:
-    if GameState.equipped_accessory >= 0 and GameState.equipped_accessory < acc_idle_frames.size():
-        return acc_idle_frames[GameState.equipped_accessory]
-    if pose_frames.size() >= 1:
-        return pose_frames[0]
-    return null
-
 func _draw() -> void:
     var tex: Texture2D = null
     var rot: float = 0.0
     var target_h: float = 84.0
     var center_draw: bool = false
-    var active_salmon: Array[Texture2D] = _get_active_salmon_run()
-    var has_tall_hat: bool = (GameState.equipped_accessory == 1 or GameState.equipped_accessory == 4 or GameState.equipped_accessory == 5)
-    var hat_extra_h: float = 10.0 if (has_tall_hat and active_salmon == acc_salmon_run_frames) else 0.0
 
     if is_captured:
         if is_dizzy and pose_frames.size() >= 5:
@@ -191,12 +160,12 @@ func _draw() -> void:
         elif is_sulky and pose_frames.size() >= 6:
             tex = pose_frames[5]
             target_h = 82.0
-        else:
-            tex = _get_active_idle_tex()
+        elif pose_frames.size() >= 1:
+            tex = pose_frames[0]
     elif is_steal_leaping:
-        if carried_fish == "red" and active_salmon.size() >= 6:
-            tex = active_salmon[4]
-            target_h = 86.0 + hat_extra_h
+        if carried_fish == "red" and run_salmon_frames.size() >= 6:
+            tex = run_salmon_frames[4]
+            target_h = 86.0
         elif pose_frames.size() >= 3:
             tex = pose_frames[2]
             target_h = 88.0
@@ -207,26 +176,27 @@ func _draw() -> void:
             rot = roll_angle
             center_draw = true
     elif not is_grounded:
-        if carried_fish == "red" and active_salmon.size() >= 6:
-            tex = active_salmon[4 if vel_y < 140.0 else 5]
-            target_h = 86.0 + hat_extra_h
+        if carried_fish == "red" and run_salmon_frames.size() >= 6:
+            tex = run_salmon_frames[4 if vel_y < 140.0 else 5]
+            target_h = 86.0
         elif pose_frames.size() >= 3:
             tex = pose_frames[2]
             target_h = 86.0
         rot = clampf(vel_y * 0.00020, -0.14, 0.16)
     elif is_running_anim:
         var fi: int = int(anim_frame_t) % 6
-        if carried_fish == "red" and active_salmon.size() >= 6:
-            tex = active_salmon[fi]
-            target_h = 84.0 + hat_extra_h
+        if carried_fish == "red" and run_salmon_frames.size() >= 6:
+            tex = run_salmon_frames[fi]
+            target_h = 84.0
         elif run_empty_frames.size() >= 6:
             tex = run_empty_frames[fi]
             target_h = 84.0
-        else:
-            tex = _get_active_idle_tex()
+        elif pose_frames.size() >= 1:
+            tex = pose_frames[0]
     else:
-        tex = _get_active_idle_tex()
-        target_h = 82.0 + (8.0 if has_tall_hat else 0.0)
+        if pose_frames.size() >= 1:
+            tex = pose_frames[0]
+            target_h = 82.0
 
     if tex == null:
         return

@@ -10,7 +10,6 @@ const SheetLoader = preload("res://scripts/sprite_sheet_loader.gd")
 
 const GROUND_Y := 598.0
 const CAT_CHASE_X := 425.0
-const LEVEL_GOAL_METERS := 150
 
 var bg_node: Node2D
 var cat: Node2D
@@ -45,8 +44,7 @@ var stall_world_x: float = 520.0
 var scroll_x: float = 0.0
 var run_speed: float = 245.0
 var distance_m: int = 0
-var run_points: int = 0
-var level_goal_unlocked: bool = false
+var run_score: int = 0
 var anim_t: float = 0.0
 
 var max_hp: int = 1
@@ -79,15 +77,11 @@ var lbl_blue: Label
 var lbl_biscuit: Label
 var lbl_dist: Label
 var lbl_time: Label
-var lbl_pts: Label
+var lbl_score: Label
 
 var result_layer: CanvasLayer
 var result_title: Label
 var result_desc: Label
-var result_btn_retry: Button
-var result_btn_shop: Button
-var result_btn_menu: Button
-var result_btn_next: Button
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -124,7 +118,7 @@ func _ready() -> void:
     ui_flow.connect("mission_ready", _on_mission_ready)
     add_child(ui_flow)
 
-    run_speed = 245.0 if GameState.current_level == 1 else 285.0
+    run_speed = 245.0
     _generate_chunks_ahead()
     get_tree().paused = true
 
@@ -181,7 +175,6 @@ func _setup_hud() -> void:
     lbl_blue = _make_hud_num(Vector2(908, 22))
     lbl_biscuit = _make_hud_num(Vector2(1046, 22))
 
-    # Tombol MENU di pojok kanan atas HUD (selalu mudah dijangkau!)
     hud_menu_btn = Button.new()
     hud_menu_btn.text = "MENU"
     hud_menu_btn.position = Vector2(1168, 18)
@@ -190,15 +183,15 @@ func _setup_hud() -> void:
     hud_menu_btn.pressed.connect(_open_pause_menu)
     hud_layer.add_child(hud_menu_btn)
 
-    lbl_pts = Label.new()
-    lbl_pts.text = "+0 Poin"
-    lbl_pts.position = Vector2(92, 28)
-    lbl_pts.size = Vector2(180, 32)
-    lbl_pts.add_theme_font_size_override("font_size", 20)
-    lbl_pts.add_theme_color_override("font_color", Color("#FFE891"))
-    lbl_pts.add_theme_color_override("font_outline_color", Color("#200B38"))
-    lbl_pts.add_theme_constant_override("outline_size", 5)
-    hud_layer.add_child(lbl_pts)
+    lbl_score = Label.new()
+    lbl_score.text = "Skor: 0"
+    lbl_score.position = Vector2(92, 28)
+    lbl_score.size = Vector2(200, 32)
+    lbl_score.add_theme_font_size_override("font_size", 20)
+    lbl_score.add_theme_color_override("font_color", Color("#FFE891"))
+    lbl_score.add_theme_color_override("font_outline_color", Color("#200B38"))
+    lbl_score.add_theme_constant_override("outline_size", 5)
+    hud_layer.add_child(lbl_score)
 
     lbl_dist = Label.new()
     lbl_dist.text = "0m"
@@ -234,8 +227,8 @@ func _setup_pause_menu() -> void:
     pause_layer.add_child(dim)
 
     var card := Panel.new()
-    card.position = Vector2(420, 155)
-    card.size = Vector2(440, 410)
+    card.position = Vector2(420, 185)
+    card.size = Vector2(440, 340)
     card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 18, 5))
     pause_layer.add_child(card)
 
@@ -250,31 +243,23 @@ func _setup_pause_menu() -> void:
 
     var btn_resume := Button.new()
     btn_resume.text = "LANJUT MAIN"
-    btn_resume.position = Vector2(70, 92)
+    btn_resume.position = Vector2(70, 94)
     btn_resume.size = Vector2(300, 58)
     _style_popup_btn(btn_resume, Color("#69DB7C"), Color("#8CE99A"), 20)
     btn_resume.pressed.connect(_close_pause_menu)
     card.add_child(btn_resume)
 
     var btn_retry := Button.new()
-    btn_retry.text = "ULANGI LEVEL"
-    btn_retry.position = Vector2(70, 166)
+    btn_retry.text = "ULANGI"
+    btn_retry.position = Vector2(70, 170)
     btn_retry.size = Vector2(300, 58)
     _style_popup_btn(btn_retry, Color("#FF9408"), Color("#FFB03B"), 20)
     btn_retry.pressed.connect(_on_retry_pressed)
     card.add_child(btn_retry)
 
-    var btn_shop := Button.new()
-    btn_shop.text = "TOKO AKSESORIS"
-    btn_shop.position = Vector2(70, 240)
-    btn_shop.size = Vector2(300, 58)
-    _style_popup_btn(btn_shop, Color("#FFE066"), Color("#FFF099"), 20)
-    btn_shop.pressed.connect(_on_pause_shop_pressed)
-    card.add_child(btn_shop)
-
     var btn_home := Button.new()
     btn_home.text = "MENU UTAMA"
-    btn_home.position = Vector2(70, 314)
+    btn_home.position = Vector2(70, 246)
     btn_home.size = Vector2(300, 58)
     _style_popup_btn(btn_home, Color("#8AB4F8"), Color("#B8D4FF"), 20)
     btn_home.pressed.connect(_on_main_menu_pressed)
@@ -322,15 +307,15 @@ func _setup_result_popup() -> void:
     result_layer.add_child(dim)
 
     var card := Panel.new()
-    card.position = Vector2(280, 115)
-    card.size = Vector2(720, 465)
+    card.position = Vector2(300, 130)
+    card.size = Vector2(680, 425)
     card.add_theme_stylebox_override("panel", _make_style(Color("#FFF8EE"), Color("#200B38"), 20, 5))
     result_layer.add_child(card)
 
     result_title = Label.new()
     result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     result_title.position = Vector2(20, 24)
-    result_title.size = Vector2(680, 50)
+    result_title.size = Vector2(640, 50)
     result_title.add_theme_font_size_override("font_size", 32)
     result_title.add_theme_color_override("font_color", Color("#D62246"))
     card.add_child(result_title)
@@ -339,38 +324,26 @@ func _setup_result_popup() -> void:
     result_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     result_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
     result_desc.position = Vector2(35, 84)
-    result_desc.size = Vector2(650, 195)
+    result_desc.size = Vector2(610, 205)
     result_desc.add_theme_font_size_override("font_size", 19)
     result_desc.add_theme_color_override("font_color", Color("#200B38"))
     card.add_child(result_desc)
 
-    result_btn_retry = Button.new()
-    result_btn_retry.text = "ULANGI"
-    result_btn_retry.size = Vector2(204, 58)
-    _style_popup_btn(result_btn_retry, Color("#FF9408"), Color("#FFB03B"), 18)
-    result_btn_retry.pressed.connect(_on_retry_pressed)
-    card.add_child(result_btn_retry)
+    var btn_retry := Button.new()
+    btn_retry.text = "MAIN LAGI"
+    btn_retry.position = Vector2(76, 322)
+    btn_retry.size = Vector2(240, 62)
+    _style_popup_btn(btn_retry, Color("#FF9408"), Color("#FFB03B"), 20)
+    btn_retry.pressed.connect(_on_retry_pressed)
+    card.add_child(btn_retry)
 
-    result_btn_shop = Button.new()
-    result_btn_shop.text = "TOKO AKSESORIS"
-    result_btn_shop.size = Vector2(204, 58)
-    _style_popup_btn(result_btn_shop, Color("#FFE066"), Color("#FFF099"), 17)
-    result_btn_shop.pressed.connect(_on_shop_pressed)
-    card.add_child(result_btn_shop)
-
-    result_btn_menu = Button.new()
-    result_btn_menu.text = "MENU UTAMA"
-    result_btn_menu.size = Vector2(204, 58)
-    _style_popup_btn(result_btn_menu, Color("#8AB4F8"), Color("#B8D4FF"), 18)
-    result_btn_menu.pressed.connect(_on_main_menu_pressed)
-    card.add_child(result_btn_menu)
-
-    result_btn_next = Button.new()
-    result_btn_next.text = "LEVEL 2 >>"
-    result_btn_next.size = Vector2(204, 58)
-    _style_popup_btn(result_btn_next, Color("#69DB7C"), Color("#8CE99A"), 18)
-    result_btn_next.pressed.connect(_on_next_level_pressed)
-    card.add_child(result_btn_next)
+    var btn_menu := Button.new()
+    btn_menu.text = "MENU UTAMA"
+    btn_menu.position = Vector2(364, 322)
+    btn_menu.size = Vector2(240, 62)
+    _style_popup_btn(btn_menu, Color("#8AB4F8"), Color("#B8D4FF"), 20)
+    btn_menu.pressed.connect(_on_main_menu_pressed)
+    card.add_child(btn_menu)
 
 func _on_mission_ready() -> void:
     game_started = true
@@ -453,7 +426,7 @@ func _process_steal_phase(delta: float) -> void:
             cat.call("spawn_dust")
             count_red_fish += 1
             lbl_red.text = str(count_red_fish)
-            _update_live_points()
+            _update_live_score()
             SoundManager.play_coin()
             SoundManager.play_meow()
 
@@ -493,9 +466,9 @@ func _start_endless_chase() -> void:
     shout_panel.visible = true
     ui_flow.call("show_temp_instruction", "KABUR! [Panah Atas/W] Lompat 2x  |  [Spasi/Panah Bawah/GULING] Lewat Kolong!", 3.0)
 
-func _update_live_points() -> void:
-    run_points = distance_m + (count_red_fish * 15) + (count_blue_fish * 8) + (count_biscuit * 5)
-    lbl_pts.text = "+%d Poin" % run_points
+func _update_live_score() -> void:
+    run_score = distance_m + (count_red_fish * 15) + (count_blue_fish * 8) + (count_biscuit * 5)
+    lbl_score.text = "Skor: %d" % run_score
 
 func _process_chase_phase(delta: float) -> void:
     cat.position.x = lerpf(cat.position.x, CAT_CHASE_X, 4.5 * delta)
@@ -503,23 +476,13 @@ func _process_chase_phase(delta: float) -> void:
     var hold_roll: bool = holding_roll_btn or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
     cat.set("keep_rolling", hold_roll)
 
-    var max_spd := 410.0 if GameState.current_level == 1 else 470.0
-    var accel := 3.2 if GameState.current_level == 1 else 3.8
-    run_speed = minf(max_spd, run_speed + accel * delta)
+    run_speed = minf(440.0, run_speed + 3.0 * delta)
     scroll_x += run_speed * delta
     bg_node.call("set_scroll", scroll_x)
 
     distance_m = int(scroll_x / 22.0)
     lbl_dist.text = "%dm" % distance_m
-    _update_live_points()
-
-    if distance_m > GameState.best_distance:
-        GameState.best_distance = distance_m
-
-    if not level_goal_unlocked and distance_m >= LEVEL_GOAL_METERS and GameState.current_level < GameState.max_level:
-        level_goal_unlocked = true
-        SoundManager.play_victory()
-        ui_flow.call("show_temp_instruction", "HEBAT! 150m tercapai & Level 2 terbuka - terus lari kejar rekor!", 3.0)
+    _update_live_score()
 
     chaser_offset = 14.0 + sin(anim_t * 1.6) * 14.0
 
@@ -610,7 +573,7 @@ func _process_chase_phase(delta: float) -> void:
             else:
                 count_biscuit += 1
                 lbl_biscuit.text = str(count_biscuit)
-            _update_live_points()
+            _update_live_score()
 
     _generate_chunks_ahead()
     _cleanup_passed_objects()
@@ -621,8 +584,8 @@ func _on_hit_obstacle() -> void:
     hp = 0
     hud_menu_btn.visible = false
     hud_art.queue_redraw()
-    _update_live_points()
-    GameState.add_points(run_points)
+    _update_live_score()
+    GameState.submit_run(distance_m, run_score)
     _trigger_caught_cutscene()
 
 func _trigger_caught_cutscene() -> void:
@@ -652,53 +615,21 @@ func _trigger_caught_cutscene() -> void:
 
 func _show_game_over_popup() -> void:
     result_title.text = "TERTANGKAP & DITUKAR!"
-    result_desc.text = "Pak Pedagang menukar Ikan Salmon dengan Ikan Asin,\nlalu Kak Rina menggendong Donat ke kandang!\n\nJarak: %dm  |  Rekor: %dm\nSalmon: %d  |  Ikan Asin: %d  |  Biskuit: %d\n\nPoin Didapat: +%d  (Total Poin: %d)" % [
+    result_desc.text = "Pak Pedagang menukar Ikan Salmon dengan Ikan Asin,\nlalu Kak Rina menggendong Donat ke kandang!\n\nJarak: %dm  (Rekor: %dm)\nSalmon: %d  |  Ikan Asin: %d  |  Biskuit: %d\n\nSkor Akhir: %d  (Rekor Skor: %d)" % [
         distance_m, GameState.best_distance, count_red_fish, count_blue_fish, count_biscuit,
-        run_points, GameState.total_points
+        run_score, GameState.best_score
     ]
-
-    var can_next: bool = (GameState.current_level < GameState.max_level) and (level_goal_unlocked or distance_m >= LEVEL_GOAL_METERS)
-    result_btn_next.visible = can_next
-    if can_next:
-        result_btn_retry.position = Vector2(132, 304)
-        result_btn_next.position = Vector2(384, 304)
-        result_btn_shop.position = Vector2(132, 378)
-        result_btn_menu.position = Vector2(384, 378)
-    else:
-        result_btn_retry.position = Vector2(40, 344)
-        result_btn_shop.position = Vector2(258, 344)
-        result_btn_menu.position = Vector2(476, 344)
     result_layer.visible = true
 
 func _on_retry_pressed() -> void:
     GameState.skip_title_once = true
-    GameState.open_shop_once = false
     get_tree().paused = false
     get_tree().reload_current_scene()
-
-func _on_shop_pressed() -> void:
-    GameState.open_shop_once = true
-    GameState.skip_title_once = false
-    get_tree().paused = false
-    get_tree().reload_current_scene()
-
-func _on_pause_shop_pressed() -> void:
-    if phase == 2 and not game_over and run_points > 0:
-        GameState.add_points(run_points)
-    _on_shop_pressed()
 
 func _on_main_menu_pressed() -> void:
-    if phase == 2 and not game_over and run_points > 0:
-        GameState.add_points(run_points)
+    if phase == 2 and not game_over and run_score > 0:
+        GameState.submit_run(distance_m, run_score)
     GameState.skip_title_once = false
-    GameState.open_shop_once = false
-    get_tree().paused = false
-    get_tree().reload_current_scene()
-
-func _on_next_level_pressed() -> void:
-    GameState.current_level += 1
-    GameState.skip_title_once = true
-    GameState.open_shop_once = false
     get_tree().paused = false
     get_tree().reload_current_scene()
 
